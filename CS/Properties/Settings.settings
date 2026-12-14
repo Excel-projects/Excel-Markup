@@ -26,7 +26,7 @@
     <Setting Name="App_PathNewIssue" Type="System.String" Scope="User">
       <Value Profile="(Default)">https://github.com/Excel-projects/Excel-Markup/issues/new</Value>
     </Setting>
-    <Setting Name="App_ReleaseDate" Type="System.DateTime" Scope="User">
+    <Setting Name="App_ReleaseDate" Type="System.DateTime" Scope="Application">
       <Value Profile="(Default)">2026-12-15</Value>
     </Setting>
     <Setting Name="Markup_ShapeLineSpacing" Type="System.Double" Scope="User">

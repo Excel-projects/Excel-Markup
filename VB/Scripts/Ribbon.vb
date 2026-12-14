@@ -102,7 +102,7 @@ Namespace Scripts
                         Return My.Application.Info.Title.Replace("&", "&&") + " " + AppVersion
                     Case "txtReleaseDate"
                         Dim dteCreateDate As DateTime = My.Settings.App_ReleaseDate
-                        Return dteCreateDate.ToString("dd-MMM-yyyy hh:mm tt")
+                        Return dteCreateDate.ToString("dd-MMM-yyyy")
                     Case "txtRevisionCharacter"
                         Return My.Settings.Markup_TriangleRevisionCharacter
                     Case Else

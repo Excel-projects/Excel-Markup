@@ -132,9 +132,9 @@ namespace Markup.Scripts
                         return "© " + AssemblyInfo.Copyright;
                     case "txtDescription":
                         return AssemblyInfo.Title.Replace("&", "&&") + " " + AssemblyInfo.AssemblyVersion;
-                    case "txtReleaseDate":
-                        DateTime dteCreateDate = Properties.Settings.Default.App_ReleaseDate;
-                        return dteCreateDate.ToString("dd-MMM-yyyy hh:mm tt");
+					case "txtReleaseDate":
+						DateTime dteCreateDate = Properties.Settings.Default.App_ReleaseDate;
+						return dteCreateDate.ToString("dd-MMM-yyyy");
 					case "txtRevisionCharacter":
 						return Properties.Settings.Default.Markup_TriangleRevisionCharacter;
 					default:

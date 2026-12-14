@@ -113,15 +113,12 @@ namespace Markup.Properties {
             }
         }
         
-        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Configuration.ApplicationScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("2026-12-15")]
         public global::System.DateTime App_ReleaseDate {
             get {
                 return ((global::System.DateTime)(this["App_ReleaseDate"]));
-            }
-            set {
-                this["App_ReleaseDate"] = value;
             }
         }
         

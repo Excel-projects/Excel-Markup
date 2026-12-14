@@ -143,16 +143,13 @@ Partial Friend NotInheritable Class MySettings
         End Set
     End Property
     
-    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+    <Global.System.Configuration.ApplicationScopedSettingAttribute(),  _
      Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
-     Global.System.Configuration.DefaultSettingValueAttribute("10/31/2018 13:05:00")>  _
-    Public Property App_ReleaseDate() As Date
+     Global.System.Configuration.DefaultSettingValueAttribute("2026-12-15")>  _
+    Public ReadOnly Property App_ReleaseDate() As Date
         Get
             Return CType(Me("App_ReleaseDate"),Date)
         End Get
-        Set
-            Me("App_ReleaseDate") = value
-        End Set
     End Property
     
     <Global.System.Configuration.UserScopedSettingAttribute(),  _
