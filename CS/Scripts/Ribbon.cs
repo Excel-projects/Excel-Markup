@@ -235,7 +235,8 @@ namespace Markup.Scripts
                     case "btnCloudPartRight":
                     case "btnCloudPartTop":
                     case "btnCloudPartBottom":
-                        return ErrorHandler.IsEnabled(false);
+                        return ErrorHandler.IsActiveDocument(false)
+                            && ErrorHandler.IsActiveSelection(false);
                     default:
                         return false;
                 }
