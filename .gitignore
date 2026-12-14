@@ -2,6 +2,20 @@
 # This .gitignore file was automatically created by Microsoft(R) Visual Studio.
 ################################################################################
 
+# Build and IDE output, regardless of project location
+**/.vs/
+**/bin/
+**/obj/
+**/packages/
+
+# Generated ClickOnce/VSTO publish output
+**/publish/
+**/Application Files/
+**/*.vsto
+**/*.application
+**/*.manifest
+**/setup.exe
+
 /.vs
 /CS/.vs/Markup
 /CS/bin/Debug

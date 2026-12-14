@@ -208,7 +208,6 @@ namespace Markup.Scripts
         {
             try
             {
-                Properties.Settings.Default.Markup_ShapeLineColor = System.Drawing.Color.Black;
                 return control.Id; 
 
             }
@@ -325,19 +324,19 @@ namespace Markup.Scripts
                         switch (index)
                         {
                             case 0:
-                                Properties.Settings.Default.Markup_ShapeLineColor = System.Drawing.Color.Black;
+                                UserSettingsService.SetMarkupShapeLineColor(System.Drawing.Color.Black);
                                 break;
                             case 1:
-                                Properties.Settings.Default.Markup_ShapeLineColor = System.Drawing.Color.Blue;
+                                UserSettingsService.SetMarkupShapeLineColor(System.Drawing.Color.Blue);
                                 break;
                             case 2:
-                                Properties.Settings.Default.Markup_ShapeLineColor = System.Drawing.Color.Red;
+                                UserSettingsService.SetMarkupShapeLineColor(System.Drawing.Color.Red);
                                 break;
                             case 3:
-                                Properties.Settings.Default.Markup_ShapeLineColor = System.Drawing.Color.Green;
+                                UserSettingsService.SetMarkupShapeLineColor(System.Drawing.Color.Green);
                                 break;
                             default:
-                                Properties.Settings.Default.Markup_ShapeLineColor = System.Drawing.Color.Black;
+                                UserSettingsService.SetMarkupShapeLineColor(System.Drawing.Color.Black);
                                 break;
                         }
                         break;
@@ -349,13 +348,12 @@ namespace Markup.Scripts
             catch (Exception ex)
             {
                 ErrorHandler.DisplayMessage(ex);
-                Properties.Settings.Default.Markup_ShapeLineColor = System.Drawing.Color.Black;
 
             }
 
         }
 
-		public void OnChange(Office.IRibbonControl control, ref string text)
+        public void OnChange(Office.IRibbonControl control, ref string text)
 		{
 			try
 			{
@@ -363,7 +361,7 @@ namespace Markup.Scripts
 				{
 					case "txtRevisionCharacter":
 						{
-							Properties.Settings.Default.Markup_TriangleRevisionCharacter = text;
+							UserSettingsService.SetTriangleRevisionCharacter(text);
 							break;
 						}
 				}
@@ -384,6 +382,17 @@ namespace Markup.Scripts
             Excel.Shape shpTriangle = null;
             Excel.Shape txtTriangle = null;
             Excel.ShapeRange shapeRange = null;
+            Excel.Range selectedRange = null;
+            Excel.Range activeCell = null;
+            Excel.Font selectedFont = null;
+            object textSelectionObject = null;
+            dynamic textSelection = null;
+            Excel.Font textFont = null;
+            Excel.Border textBorder = null;
+            Excel.Interior textInterior = null;
+            object triangleSelectionObject = null;
+            dynamic triangleSelection = null;
+            Excel.Interior triangleInterior = null;
             try
             {
                 if (ErrorHandler.IsEnabled(true) == false)
@@ -392,15 +401,17 @@ namespace Markup.Scripts
                 }
                 ErrorHandler.CreateLogRecord();
                 string shapeName = AssemblyInfo.Title.ToLower();
+                selectedRange = Globals.ThisAddIn.Application.Selection as Excel.Range;
+                selectedFont = selectedRange.Font;
                 Single[,] triArray = new Single[4, 2];
                 double x = 0;
-                double y = Globals.ThisAddIn.Application.Selection.Top;
-                double h = Globals.ThisAddIn.Application.Selection.RowHeight;
+                double y = selectedRange.Top;
+                double h = selectedRange.RowHeight;
                 double w = Convert.ToInt32(h * 2.2 / Math.Sqrt(3));
-                double f = Globals.ThisAddIn.Application.Selection.Font.Size;
-                double selWidth = Globals.ThisAddIn.Application.Selection.Width;
-                double selLeft = Globals.ThisAddIn.Application.Selection.Left;
-                double selHorAli = Globals.ThisAddIn.Application.Selection.HorizontalAlignment;
+                double f = selectedFont.Size;
+                double selWidth = selectedRange.Width;
+                double selLeft = selectedRange.Left;
+                double selHorAli = selectedRange.HorizontalAlignment;
                 double xlAliCntr = Convert.ToDouble(Excel.XlHAlign.xlHAlignCenter);
 
                 if (selHorAli == xlAliCntr & selWidth > w)
@@ -429,12 +440,17 @@ namespace Markup.Scripts
                 txtTriangle = Globals.ThisAddIn.Application.ActiveSheet.Shapes.AddTextbox(Microsoft.Office.Core.MsoTextOrientation.msoTextOrientationHorizontal, Convert.ToSingle(x), Convert.ToSingle(y + h * 0.2), Convert.ToSingle(w), Convert.ToSingle(h * 0.8));
                 txtTriangle.Select();
                 txtTriangle.TextEffect.Text = Properties.Settings.Default.Markup_TriangleRevisionCharacter;
-                Globals.ThisAddIn.Application.Selection.Font.Color = Properties.Settings.Default.Markup_ShapeLineColor;
-                Globals.ThisAddIn.Application.Selection.Font.Size = f;
-                Globals.ThisAddIn.Application.Selection.Border.LineStyle = Excel.Constants.xlNone;
-                Globals.ThisAddIn.Application.Selection.Interior.ColorIndex = Excel.Constants.xlNone;
-                Globals.ThisAddIn.Application.Selection.Shadow = false;
-                Globals.ThisAddIn.Application.Selection.RoundedCorners = false;
+                textSelectionObject = Globals.ThisAddIn.Application.Selection;
+                textSelection = textSelectionObject;
+                textFont = textSelection.Font;
+                textBorder = textSelection.Border;
+                textInterior = textSelection.Interior;
+                textFont.Color = Properties.Settings.Default.Markup_ShapeLineColor;
+                textFont.Size = f;
+                textBorder.LineStyle = Excel.Constants.xlNone;
+                textInterior.ColorIndex = Excel.Constants.xlNone;
+                textSelection.Shadow = false;
+                textSelection.RoundedCorners = false;
                 txtTriangle.TextFrame.HorizontalAlignment = Excel.XlHAlign.xlHAlignCenter;
                 txtTriangle.TextFrame.VerticalAlignment = Excel.XlVAlign.xlVAlignCenter;
                 txtTriangle.TextFrame.AutoSize = true;
@@ -446,9 +462,13 @@ namespace Markup.Scripts
                 shapeRange.Group();
                 shapeRange.Name = shapeName + new string(' ', 1) + DateTime.Now.ToString(Properties.Settings.Default.Markup_ShapeDateFormat) + "3";
                 shpTriangle.Select();
-                Globals.ThisAddIn.Application.Selection.Interior.Pattern = Excel.XlPattern.xlPatternNone;
+                triangleSelectionObject = Globals.ThisAddIn.Application.Selection;
+                triangleSelection = triangleSelectionObject;
+                triangleInterior = triangleSelection.Interior;
+                triangleInterior.Pattern = Excel.XlPattern.xlPatternNone;
                 SetLineColor();
-                Globals.ThisAddIn.Application.ActiveCell.Select();
+                activeCell = Globals.ThisAddIn.Application.ActiveCell;
+                activeCell.Select();
                 Properties.Settings.Default.Markup_LastShapeName = shapeRange.Name;
             }
             catch (Exception ex)
@@ -458,9 +478,18 @@ namespace Markup.Scripts
             }
             finally
             {
-                if (shapeRange != null) Marshal.ReleaseComObject(shapeRange);
-                if (txtTriangle != null) Marshal.ReleaseComObject(txtTriangle);
-                if (shpTriangle != null) Marshal.ReleaseComObject(shpTriangle);
+                ComObjectHelper.Release(ref triangleInterior);
+                ComObjectHelper.Release(ref triangleSelectionObject);
+                ComObjectHelper.Release(ref textInterior);
+                ComObjectHelper.Release(ref textBorder);
+                ComObjectHelper.Release(ref textFont);
+                ComObjectHelper.Release(ref textSelectionObject);
+                ComObjectHelper.Release(ref activeCell);
+                ComObjectHelper.Release(ref selectedFont);
+                ComObjectHelper.Release(ref selectedRange);
+                ComObjectHelper.Release(ref shapeRange);
+                ComObjectHelper.Release(ref txtTriangle);
+                ComObjectHelper.Release(ref shpTriangle);
             }
         }
 
@@ -471,6 +500,7 @@ namespace Markup.Scripts
             Excel.Shape cloudLineBottom = null;
             Excel.Shape cloudLineLeft = null;
             Excel.ShapeRange shapeRange = null;
+            Excel.Range selectedRange = null;
             try
             {
                 if (ErrorHandler.IsEnabled(true) == false)
@@ -479,10 +509,11 @@ namespace Markup.Scripts
                 }
                 ErrorHandler.CreateLogRecord();
                 string shapeName = AssemblyInfo.Title.ToLower();
-                double x = Globals.ThisAddIn.Application.Selection.Left;
-                double y = Globals.ThisAddIn.Application.Selection.Top;
-                double h = Globals.ThisAddIn.Application.Selection.Height;
-                double w = Globals.ThisAddIn.Application.Selection.Width;
+                selectedRange = Globals.ThisAddIn.Application.Selection as Excel.Range;
+                double x = selectedRange.Left;
+                double y = selectedRange.Top;
+                double h = selectedRange.Height;
+                double w = selectedRange.Width;
                 double off = 7.5;
                 x = x - off / 2;
                 w = w + off;
@@ -508,11 +539,12 @@ namespace Markup.Scripts
             }
             finally
             {
-                if (cloudLineTop != null) Marshal.ReleaseComObject(cloudLineTop);
-                if (cloudLineRight != null) Marshal.ReleaseComObject(cloudLineRight);
-                if (cloudLineBottom != null) Marshal.ReleaseComObject(cloudLineBottom);
-                if (cloudLineLeft != null) Marshal.ReleaseComObject(cloudLineLeft);
-                if (shapeRange != null) Marshal.ReleaseComObject(shapeRange);
+                ComObjectHelper.Release(ref cloudLineTop);
+                ComObjectHelper.Release(ref cloudLineRight);
+                ComObjectHelper.Release(ref cloudLineBottom);
+                ComObjectHelper.Release(ref cloudLineLeft);
+                ComObjectHelper.Release(ref shapeRange);
+                ComObjectHelper.Release(ref selectedRange);
             }
         }
 
@@ -521,6 +553,7 @@ namespace Markup.Scripts
             Excel.Shape cloudPart = null;
             Excel.Shape hatchArea = null;
             Excel.ShapeRange shapeRange = null;
+            Excel.Range selectedRange = null;
             try
             {
                 if (ErrorHandler.IsEnabled(true) == false)
@@ -529,10 +562,11 @@ namespace Markup.Scripts
                 }
                 ErrorHandler.CreateLogRecord();
                 string shapeName = AssemblyInfo.Title.ToLower();
-                double x = Globals.ThisAddIn.Application.Selection.Left;
-                double y = Globals.ThisAddIn.Application.Selection.Top;
-                double h = Globals.ThisAddIn.Application.Selection.Height;
-                double w = Globals.ThisAddIn.Application.Selection.Width;
+                selectedRange = Globals.ThisAddIn.Application.Selection as Excel.Range;
+                double x = selectedRange.Left;
+                double y = selectedRange.Top;
+                double h = selectedRange.Height;
+                double w = selectedRange.Width;
                 cloudPart = CreateCloudPart("ALL");
                 hatchArea = CreateHatchArea(x, y, h, w);
                 if (cloudPart != null && hatchArea != null) 
@@ -542,8 +576,6 @@ namespace Markup.Scripts
                     shapeRange.Group();
                     shapeRange.Name = shapeName + new string(' ', 1) + DateTime.Now.ToString(Properties.Settings.Default.Markup_ShapeDateFormat);
                     Properties.Settings.Default.Markup_LastShapeName = shapeRange.Name;
-                    Marshal.FinalReleaseComObject(cloudPart);
-                    Marshal.FinalReleaseComObject(hatchArea);
                 }
             }
             catch (Exception ex)
@@ -553,14 +585,19 @@ namespace Markup.Scripts
             }
             finally
             {
-                if (cloudPart != null) Marshal.ReleaseComObject(cloudPart);
-                if (hatchArea != null) Marshal.ReleaseComObject(hatchArea);
-                if (shapeRange != null) Marshal.ReleaseComObject(shapeRange);
+                ComObjectHelper.Release(ref cloudPart);
+                ComObjectHelper.Release(ref hatchArea);
+                ComObjectHelper.Release(ref shapeRange);
+                ComObjectHelper.Release(ref selectedRange);
             }
         }
 
         public void CreateAreaHatching()
         {
+            Excel.Range selectedRange = null;
+            Excel.Areas selectedAreas = null;
+            Excel.Range singleArea = null;
+            Excel.Shape hatchArea = null;
             try
             {
                 if (ErrorHandler.IsEnabled(true) == false)
@@ -568,17 +605,21 @@ namespace Markup.Scripts
                     return;
                 }
                 ErrorHandler.CreateLogRecord();
-                int selectAreaCnt = Globals.ThisAddIn.Application.Selection.Areas.Count;
-                if (selectAreaCnt > 1)
+                selectedRange = Globals.ThisAddIn.Application.Selection as Excel.Range;
+                selectedAreas = selectedRange.Areas;
+                if (selectedAreas.Count > 1)
                 {
-                    foreach (Excel.Range singleArea in Globals.ThisAddIn.Application.Selection.Areas)
+                    for (int i = 1; i <= selectedAreas.Count; i++)
                     {
-                        CreateHatchArea(singleArea.Left, singleArea.Top, singleArea.Height, singleArea.Width);
+                        singleArea = selectedAreas.Item[i];
+                        hatchArea = CreateHatchArea(singleArea.Left, singleArea.Top, singleArea.Height, singleArea.Width);
+                        ComObjectHelper.Release(ref hatchArea);
+                        ComObjectHelper.Release(ref singleArea);
                     }
                 }
                 else
                 {
-                    CreateHatchArea(Globals.ThisAddIn.Application.Selection.Left, Globals.ThisAddIn.Application.Selection.Top, Globals.ThisAddIn.Application.Selection.Height, Globals.ThisAddIn.Application.Selection.Width);
+                    hatchArea = CreateHatchArea(selectedRange.Left, selectedRange.Top, selectedRange.Height, selectedRange.Width);
                 }
 
             }
@@ -587,17 +628,25 @@ namespace Markup.Scripts
                 ErrorHandler.DisplayMessage(ex);
 
             }
+            finally
+            {
+                ComObjectHelper.Release(ref hatchArea);
+                ComObjectHelper.Release(ref singleArea);
+                ComObjectHelper.Release(ref selectedAreas);
+                ComObjectHelper.Release(ref selectedRange);
+            }
         }
 
         public void SelectLineColor()
         {
             ErrorHandler.CreateLogRecord();
-            Properties.Settings.Default.Markup_ShapeLineColor = SelectColor();
+            SelectColor();
         }
 
         public void RemoveLastShape()
         {
             Excel.Worksheet xlWorkSheet = null;
+            Excel.Shapes shapes = null;
             try
             {
                 ErrorHandler.CreateLogRecord();
@@ -613,16 +662,25 @@ namespace Markup.Scripts
                 else if (dialogResult == DialogResult.Yes)
                 {
                     xlWorkSheet = Globals.ThisAddIn.Application.ActiveSheet;
+                    shapes = xlWorkSheet.Shapes;
                     string strShapeName = Properties.Settings.Default.Markup_LastShapeName;
-                    foreach (Excel.Shape shp in xlWorkSheet.Shapes)
+                    for (int i = 1; i <= shapes.Count; i++)
                     {
-                        if (shp.Name == strShapeName)
+                        Excel.Shape shape = null;
+                        try
                         {
-                            shp.Delete();
+                            shape = shapes.Item(i);
+                            if (shape.Name == strShapeName)
+                            {
+                                shape.Delete();
+                                break;
+                            }
                         }
-                        if (shp != null) Marshal.ReleaseComObject(shp);
+                        finally
+                        {
+                            ComObjectHelper.Release(ref shape);
+                        }
                     }
-                    if (xlWorkSheet != null) Marshal.ReleaseComObject(xlWorkSheet);
                 }
             }
             catch (System.Runtime.InteropServices.COMException)
@@ -637,13 +695,15 @@ namespace Markup.Scripts
             }
             finally
             {
-                if (xlWorkSheet != null) Marshal.ReleaseComObject(xlWorkSheet);
+                ComObjectHelper.Release(ref shapes);
+                ComObjectHelper.Release(ref xlWorkSheet);
             }
         }
 
         public void RemoveAllShapes()
         {
             Excel.Worksheet xlWorkSheet = null;
+            Excel.Shapes shapes = null;
             try
             {
 
@@ -660,19 +720,27 @@ namespace Markup.Scripts
                 else if (dialogResult == DialogResult.Yes)
                 {
                     xlWorkSheet = Globals.ThisAddIn.Application.ActiveSheet;
-                    foreach (Excel.Shape shp in xlWorkSheet.Shapes)
+                    shapes = xlWorkSheet.Shapes;
+                    for (int i = shapes.Count; i >= 1; i--)
                     {
-                        if (shp.Type == Microsoft.Office.Core.MsoShapeType.msoGroup || shp.Type == Microsoft.Office.Core.MsoShapeType.msoLine || shp.Type == Microsoft.Office.Core.MsoShapeType.msoFreeform)
+                        Excel.Shape shape = null;
+                        try
                         {
-                            string s = shp.Name;
-                            if (s.Contains(AssemblyInfo.Title.ToLower()))
+                            shape = shapes.Item(i);
+                            if (shape.Type == Microsoft.Office.Core.MsoShapeType.msoGroup || shape.Type == Microsoft.Office.Core.MsoShapeType.msoLine || shape.Type == Microsoft.Office.Core.MsoShapeType.msoFreeform)
                             {
-                                shp.Delete();
+                                string shapeName = shape.Name;
+                                if (shapeName.Contains(AssemblyInfo.Title.ToLower()))
+                                {
+                                    shape.Delete();
+                                }
                             }
                         }
-                        if (shp != null) Marshal.ReleaseComObject(shp);
+                        finally
+                        {
+                            ComObjectHelper.Release(ref shape);
+                        }
                     }
-                    if (xlWorkSheet != null) Marshal.ReleaseComObject(xlWorkSheet);
                 }
             }
             catch (System.Runtime.InteropServices.COMException)
@@ -687,7 +755,8 @@ namespace Markup.Scripts
             }
             finally
             {
-                if (xlWorkSheet != null) Marshal.ReleaseComObject(xlWorkSheet);
+                ComObjectHelper.Release(ref shapes);
+                ComObjectHelper.Release(ref xlWorkSheet);
             }
 
         }
@@ -743,9 +812,14 @@ namespace Markup.Scripts
 		#region | Subroutines |
 
 		public Excel.Shape CreateArc(double x1, double y1, double x2, double y2, double length)
-        {
-            Excel.Shape cloudArc = null;
-            try
+		{
+			Excel.Shape cloudArc = null;
+			Excel.Worksheet activeWorksheet = null;
+			Excel.Shapes shapes = null;
+			object selectionObject = null;
+			dynamic selection = null;
+			Excel.Interior interior = null;
+			try
             {
                 string shapeName = AssemblyInfo.Title.ToLower();
                 int i = 0;
@@ -773,11 +847,16 @@ namespace Markup.Scripts
                 }
                 arcArray[i, 0] = Convert.ToSingle(x2);
                 arcArray[i, 1] = Convert.ToSingle(y2);
-                cloudArc = Globals.ThisAddIn.Application.ActiveSheet.Shapes.AddPolyline(arcArray);
+                activeWorksheet = Globals.ThisAddIn.Application.ActiveSheet;
+                shapes = activeWorksheet.Shapes;
+                cloudArc = shapes.AddPolyline(arcArray);
                 cloudArc.Select();
                 cloudArc.Name = shapeName + new string(' ', 1) + DateTime.Now.ToString(Properties.Settings.Default.Markup_ShapeDateFormat) + LineNbr.ToString();
                 LineNbr += 1;
-                Globals.ThisAddIn.Application.Selection.Interior.Pattern = Excel.Constants.xlNone;
+                selectionObject = Globals.ThisAddIn.Application.Selection;
+                selection = selectionObject;
+                interior = selection.Interior;
+                interior.Pattern = Excel.Constants.xlNone;
                 SetLineColor();
                 return cloudArc;
 
@@ -787,6 +866,13 @@ namespace Markup.Scripts
                 ErrorHandler.DisplayMessage(ex);
                 return null;
 
+            }
+            finally
+            {
+                ComObjectHelper.Release(ref interior);
+                ComObjectHelper.Release(ref selectionObject);
+                ComObjectHelper.Release(ref shapes);
+                ComObjectHelper.Release(ref activeWorksheet);
             }
         }
 
@@ -818,7 +904,8 @@ namespace Markup.Scripts
                     x = xp + deltax;
                     y = yp + deltay;
                     cloudArc = CreateArc(xp, yp, x, y, length);
-                    shapes[i - 1] = cloudArc.Name; 
+                    shapes[i - 1] = cloudArc.Name;
+                    ComObjectHelper.Release(ref cloudArc);
                     xp = x;
                     yp = y;
                 }
@@ -836,6 +923,11 @@ namespace Markup.Scripts
                 return null;
 
             }
+            finally
+            {
+                ComObjectHelper.Release(ref cloudArc);
+                ComObjectHelper.Release(ref shapeRange);
+            }
         }
 
         public Excel.Shape CreateCloudPart(string cloudPart)
@@ -850,12 +942,14 @@ namespace Markup.Scripts
             Excel.Shape cloudLineRight = null;
             Excel.Shape cloudLine = null;
             Excel.ShapeRange shapeRange = null;
+            Excel.Range selectedRange = null;
             try
             {
-                double x = Globals.ThisAddIn.Application.Selection.Left;
-                double y = Globals.ThisAddIn.Application.Selection.Top;
-                double h = Globals.ThisAddIn.Application.Selection.Height;
-                double w = Globals.ThisAddIn.Application.Selection.Width;
+                selectedRange = Globals.ThisAddIn.Application.Selection as Excel.Range;
+                double x = selectedRange.Left;
+                double y = selectedRange.Top;
+                double h = selectedRange.Height;
+                double w = selectedRange.Width;
 
                 if (cloudPart == "B" | cloudPart == "ALL")
                 {
@@ -899,12 +993,12 @@ namespace Markup.Scripts
             }
             finally
             {
-                if (cloudLineBottom != null) Marshal.ReleaseComObject(cloudLineBottom);
-                if (cloudLineTop != null) Marshal.ReleaseComObject(cloudLineTop);
-                if (cloudLineLeft != null) Marshal.ReleaseComObject(cloudLineLeft);
-                if (cloudLineRight != null) Marshal.ReleaseComObject(cloudLineRight);
-                if (cloudLine != null) Marshal.ReleaseComObject(cloudLine);
-                if (shapeRange != null) Marshal.ReleaseComObject(shapeRange);
+                ComObjectHelper.Release(ref cloudLineBottom);
+                ComObjectHelper.Release(ref cloudLineTop);
+                ComObjectHelper.Release(ref cloudLineLeft);
+                ComObjectHelper.Release(ref cloudLineRight);
+                ComObjectHelper.Release(ref shapeRange);
+                ComObjectHelper.Release(ref selectedRange);
             }
 
         }
@@ -969,6 +1063,7 @@ namespace Markup.Scripts
                         hatchLine1.Name = shapeName + new string(' ', 1) + DateTime.Now.ToString(Properties.Settings.Default.Markup_ShapeDateFormat) + LineNbr.ToString();
                         shapesList.Add(hatchLine1.Name);
                         SetLineColor();
+                        ComObjectHelper.Release(ref hatchLine1);
                         xsp = xsp + length;
                         LineNbr += 1;
                     }
@@ -1006,6 +1101,7 @@ namespace Markup.Scripts
                         hatchLine2.Name = shapeName + new string(' ', 1) + DateTime.Now.ToString(Properties.Settings.Default.Markup_ShapeDateFormat) + LineNbr.ToString();
                         shapesList.Add(hatchLine2.Name);
                         SetLineColor();
+                        ComObjectHelper.Release(ref hatchLine2);
                         ysp = ysp + length;
                         LineNbr += 1;
                     }
@@ -1033,40 +1129,59 @@ namespace Markup.Scripts
             }
             finally
             {
-                if (shapeRange != null) Marshal.FinalReleaseComObject(shapeRange);
-                if (hatchLine1 != null) Marshal.FinalReleaseComObject(hatchLine1);
-                if (hatchLine2 != null) Marshal.FinalReleaseComObject(hatchLine2);
-
+                ComObjectHelper.Release(ref shapeRange);
+                ComObjectHelper.Release(ref hatchLine1);
+                ComObjectHelper.Release(ref hatchLine2);
             }
         }
 
         public void SetLineColor()
         {
+            Excel.ShapeRange selectedShapes = null;
+            Excel.LineFormat line = null;
+            Excel.ColorFormat foreColor = null;
             try
             {
-                Globals.ThisAddIn.Application.Selection.ShapeRange.Line.Visible = true;
-                Globals.ThisAddIn.Application.Selection.ShapeRange.Line.ForeColor.RGB = Properties.Settings.Default.Markup_ShapeLineColor;
+                selectedShapes = Globals.ThisAddIn.Application.Selection.ShapeRange;
+                line = selectedShapes.Line;
+                foreColor = line.ForeColor;
+                line.Visible = Microsoft.Office.Core.MsoTriState.msoTrue;
+                foreColor.RGB = System.Drawing.ColorTranslator.ToOle(Properties.Settings.Default.Markup_ShapeLineColor);
             }
             catch (Exception ex)
             {
                 ErrorHandler.DisplayMessage(ex);
 
             }
+            finally
+            {
+                ComObjectHelper.Release(ref foreColor);
+                ComObjectHelper.Release(ref line);
+                ComObjectHelper.Release(ref selectedShapes);
+            }
 
         }
 
         public System.Drawing.Color SelectColor()
         {
+            Excel.ShapeRange selectedShapes = null;
+            Excel.LineFormat line = null;
+            Excel.ColorFormat foreColor = null;
             try
             {
-                ColorDialog colorDlg = new ColorDialog();
-                if (colorDlg.ShowDialog() == DialogResult.OK)
+                using (ColorDialog colorDlg = new ColorDialog())
                 {
-                    Properties.Settings.Default.Markup_ShapeLineColor = colorDlg.Color;
+                    if (colorDlg.ShowDialog() == DialogResult.OK)
+                    {
+                        UserSettingsService.SetMarkupShapeLineColor(colorDlg.Color);
+                    }
                 }
                 if (ErrorHandler.IsActiveSelection(false) == false)
                 {
-                    Globals.ThisAddIn.Application.Selection.ShapeRange.Line.ForeColor.RGB = Properties.Settings.Default.Markup_ShapeLineColor;
+                    selectedShapes = Globals.ThisAddIn.Application.Selection.ShapeRange;
+                    line = selectedShapes.Line;
+                    foreColor = line.ForeColor;
+                    foreColor.RGB = System.Drawing.ColorTranslator.ToOle(Properties.Settings.Default.Markup_ShapeLineColor);
                 }
                 return Properties.Settings.Default.Markup_ShapeLineColor;
             }
@@ -1077,6 +1192,12 @@ namespace Markup.Scripts
                 return System.Drawing.Color.Black;
 
             }
+            finally
+            {
+                ComObjectHelper.Release(ref foreColor);
+                ComObjectHelper.Release(ref line);
+                ComObjectHelper.Release(ref selectedShapes);
+            }
         }
 
         public void InvalidateRibbon()
@@ -1086,25 +1207,44 @@ namespace Markup.Scripts
 
 		public void UpdateLineColor()
 		{
+				Excel.ShapeRange shapeObjects = null;
 			try
 			{
 				if (ErrorHandler.IsActiveSelection() == false)
 				{
-					Excel.ShapeRange shapeObjects = Globals.ThisAddIn.Application.Selection.ShapeRange;
-					foreach (Excel.Shape shape in shapeObjects)
+					shapeObjects = Globals.ThisAddIn.Application.Selection.ShapeRange;
+					for (int i = 1; i <= shapeObjects.Count; i++)
 					{
-						if (shape.Name.StartsWith("RevTri") && shape.Type != Microsoft.Office.Core.MsoShapeType.msoTextBox)
+						Excel.Shape shape = null;
+						Excel.ShapeRange selectedShapes = null;
+						Excel.LineFormat line = null;
+						Excel.ColorFormat foreColor = null;
+						Excel.Font font = null;
+						try
 						{
-							shape.Select();
-							Globals.ThisAddIn.Application.Selection.ShapeRange.Line.ForeColor.RGB = Properties.Settings.Default.Markup_ShapeLineColor;
-							Globals.ThisAddIn.Application.Selection.Font.Color = Properties.Settings.Default.Markup_ShapeLineColor;
-						}
-						else
-						{
-							if (shape.Type != Microsoft.Office.Core.MsoShapeType.msoTextBox)
+							shape = shapeObjects.Item(i);
+							if (shape.Name.StartsWith("RevTri") && shape.Type != Microsoft.Office.Core.MsoShapeType.msoTextBox)
+							{
+								shape.Select();
+								selectedShapes = Globals.ThisAddIn.Application.Selection.ShapeRange;
+								line = selectedShapes.Line;
+								foreColor = line.ForeColor;
+								font = Globals.ThisAddIn.Application.Selection.Font;
+								foreColor.RGB = System.Drawing.ColorTranslator.ToOle(Properties.Settings.Default.Markup_ShapeLineColor);
+								font.Color = System.Drawing.ColorTranslator.ToOle(Properties.Settings.Default.Markup_ShapeLineColor);
+							}
+							else if (shape.Type != Microsoft.Office.Core.MsoShapeType.msoTextBox)
 							{
 								SetLineColor();
 							}
+						}
+						finally
+						{
+							ComObjectHelper.Release(ref font);
+							ComObjectHelper.Release(ref foreColor);
+							ComObjectHelper.Release(ref line);
+							ComObjectHelper.Release(ref selectedShapes);
+							ComObjectHelper.Release(ref shape);
 						}
 					}
 				}
@@ -1114,9 +1254,33 @@ namespace Markup.Scripts
 				ErrorHandler.DisplayMessage(ex);
 
 			}
+			finally
+			{
+				ComObjectHelper.Release(ref shapeObjects);
+			}
 		}
 
         #endregion
 
+    }
+
+    public static class UserSettingsService
+    {
+        public static void SetMarkupShapeLineColor(System.Drawing.Color color)
+        {
+            Properties.Settings.Default.Markup_ShapeLineColor = color;
+            SaveChanges();
+        }
+
+        public static void SetTriangleRevisionCharacter(string character)
+        {
+            Properties.Settings.Default.Markup_TriangleRevisionCharacter = character;
+            SaveChanges();
+        }
+
+        public static void SaveChanges()
+        {
+            Properties.Settings.Default.Save();
+        }
     }
 }

@@ -21,5 +21,6 @@ REM
 
 REM	Copy the install directory and sub-directories
 REM	XCOPY ".\Markup.xlam" "%AppData%\Microsoft\AddIns\Markup.xlam" /E /K /Q /R /Y /D
-   	XCOPY ".\Markup.xlam" "%AppData%\Microsoft\Excel\XLSTART\Markup.xlam" /E /K /Q /R /Y /D
+   	XCOPY ".\Markup.xlam" "C:\Program Files\Microsoft Office\root\Office16\XLSTART\Markup.xlam" /E /K /Q /R /Y /D
+REM	XCOPY ".\Markup.xlam" "%AppData%\Microsoft\Excel\XLSTART\Markup.xlam" /E /K /Q /R /Y /D
 REM	XCOPY ".\Markup.xlam" "%AppData%\Roaming\Microsoft\Excel\XLSTART\Markup.xlam" /E /K /Q /R /Y /D

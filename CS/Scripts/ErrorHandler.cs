@@ -141,8 +141,7 @@ namespace Markup.Scripts
             }
             finally
             {
-                if (checkRange != null)
-                    Marshal.ReleaseComObject(checkRange);
+                ComObjectHelper.Release(ref checkRange);
             }
         }
 
@@ -198,5 +197,28 @@ namespace Markup.Scripts
             }
         }
 
+    }
+
+    public static class ComObjectHelper
+    {
+        public static void Release<T>(ref T comObject) where T : class
+        {
+            if (comObject == null)
+            {
+                return;
+            }
+
+            try
+            {
+                if (Marshal.IsComObject(comObject))
+                {
+                    Marshal.ReleaseComObject(comObject);
+                }
+            }
+            finally
+            {
+                comObject = null;
+            }
+        }
     }
 }

@@ -1,0 +1,24 @@
+name: Build C# VSTO add-in
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - uses: NuGet/setup-nuget@v2
+
+      - name: Restore NuGet packages
+        run: nuget restore CS/Markup.sln -NonInteractive
+
+      - name: Build solution
+        run: msbuild CS/Markup.sln /m /p:Configuration=Release /p:SignManifests=false

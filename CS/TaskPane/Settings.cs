@@ -36,7 +36,15 @@ namespace Markup.TaskPane
 
         private void pgdSettings_PropertyValueChanged(object s, PropertyValueChangedEventArgs e)
         {
-            Scripts.Ribbon.ribbonref.InvalidateRibbon();
+            try
+            {
+                Scripts.UserSettingsService.SaveChanges();
+                Scripts.Ribbon.ribbonref.InvalidateRibbon();
+            }
+            catch (Exception ex)
+            {
+                Scripts.ErrorHandler.DisplayMessage(ex);
+            }
         }
         
     }
