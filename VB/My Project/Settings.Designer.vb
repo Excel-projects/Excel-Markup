@@ -12,15 +12,16 @@ Option Strict On
 Option Explicit On
 
 
-
-<Global.System.Runtime.CompilerServices.CompilerGeneratedAttribute(),  _
- Global.System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.VisualStudio.Editors.SettingsDesigner.SettingsSingleFileGenerator", "14.0.0.0"),  _
- Global.System.ComponentModel.EditorBrowsableAttribute(Global.System.ComponentModel.EditorBrowsableState.Advanced)>  _
-Partial Friend NotInheritable Class MySettings
-    Inherits Global.System.Configuration.ApplicationSettingsBase
+Namespace My
     
-    Private Shared defaultInstance As MySettings = CType(Global.System.Configuration.ApplicationSettingsBase.Synchronized(New MySettings()),MySettings)
-    
+    <Global.System.Runtime.CompilerServices.CompilerGeneratedAttribute(),  _
+     Global.System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.VisualStudio.Editors.SettingsDesigner.SettingsSingleFileGenerator", "18.13.0.0"),  _
+     Global.System.ComponentModel.EditorBrowsableAttribute(Global.System.ComponentModel.EditorBrowsableState.Advanced)>  _
+    Partial Friend NotInheritable Class MySettings
+        Inherits Global.System.Configuration.ApplicationSettingsBase
+        
+        Private Shared defaultInstance As MySettings = CType(Global.System.Configuration.ApplicationSettingsBase.Synchronized(New MySettings()),MySettings)
+        
 #Region "My.Settings Auto-Save Functionality"
 #If _MyType = "WindowsForms" Then
     Private Shared addedHandler As Boolean
@@ -28,17 +29,17 @@ Partial Friend NotInheritable Class MySettings
     Private Shared addedHandlerLockObject As New Object
 
     <Global.System.Diagnostics.DebuggerNonUserCodeAttribute(), Global.System.ComponentModel.EditorBrowsableAttribute(Global.System.ComponentModel.EditorBrowsableState.Advanced)> _
-    Private Shared Sub AutoSaveSettings(ByVal sender As Global.System.Object, ByVal e As Global.System.EventArgs)
+    Private Shared Sub AutoSaveSettings(sender As Global.System.Object, e As Global.System.EventArgs)
         If My.Application.SaveMySettingsOnExit Then
             My.Settings.Save()
         End If
     End Sub
 #End If
 #End Region
-    
-    Public Shared ReadOnly Property [Default]() As MySettings
-        Get
-            
+        
+        Public Shared ReadOnly Property [Default]() As MySettings
+            Get
+                
 #If _MyType = "WindowsForms" Then
                If Not addedHandler Then
                     SyncLock addedHandlerLockObject
@@ -49,121 +50,122 @@ Partial Friend NotInheritable Class MySettings
                     End SyncLock
                 End If
 #End If
-            Return defaultInstance
-        End Get
-    End Property
-    
-    <Global.System.Configuration.ApplicationScopedSettingAttribute(),  _
-     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
-     Global.System.Configuration.DefaultSettingValueAttribute("Anthony Duguid")>  _
-    Public ReadOnly Property App_Author() As String
-        Get
-            Return CType(Me("App_Author"),String)
-        End Get
-    End Property
-    
-    <Global.System.Configuration.ApplicationScopedSettingAttribute(),  _
-     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
-     Global.System.Configuration.DefaultSettingValueAttribute("https://github.com/Excel-projects/Excel-Markup/blob/master/README.md")>  _
-    Public ReadOnly Property App_PathReadMe() As String
-        Get
-            Return CType(Me("App_PathReadMe"),String)
-        End Get
-    End Property
-    
-    <Global.System.Configuration.UserScopedSettingAttribute(),  _
-     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
-     Global.System.Configuration.DefaultSettingValueAttribute("Black")>  _
-    Public Property Markup_ShapeLineColor() As Global.System.Drawing.Color
-        Get
-            Return CType(Me("Markup_ShapeLineColor"),Global.System.Drawing.Color)
-        End Get
-        Set
-            Me("Markup_ShapeLineColor") = value
-        End Set
-    End Property
-    
-    <Global.System.Configuration.UserScopedSettingAttribute(),  _
-     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
-     Global.System.Configuration.DefaultSettingValueAttribute("A")>  _
-    Public Property Markup_TriangleRevisionCharacter() As String
-        Get
-            Return CType(Me("Markup_TriangleRevisionCharacter"),String)
-        End Get
-        Set
-            Me("Markup_TriangleRevisionCharacter") = value
-        End Set
-    End Property
-    
-    <Global.System.Configuration.UserScopedSettingAttribute(),  _
-     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
-     Global.System.Configuration.DefaultSettingValueAttribute("")>  _
-    Public Property Markup_LastShapeName() As String
-        Get
-            Return CType(Me("Markup_LastShapeName"),String)
-        End Get
-        Set
-            Me("Markup_LastShapeName") = value
-        End Set
-    End Property
-    
-    <Global.System.Configuration.UserScopedSettingAttribute(),  _
-     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
-     Global.System.Configuration.DefaultSettingValueAttribute("")>  _
-    Public Property App_LogFilePath() As String
-        Get
-            Return CType(Me("App_LogFilePath"),String)
-        End Get
-        Set
-            Me("App_LogFilePath") = value
-        End Set
-    End Property
-    
-    <Global.System.Configuration.UserScopedSettingAttribute(),  _
-     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
-     Global.System.Configuration.DefaultSettingValueAttribute("https://github.com/Excel-projects/Excel-Markup/issues/new")>  _
-    Public Property App_PathNewIssue() As String
-        Get
-            Return CType(Me("App_PathNewIssue"),String)
-        End Get
-        Set
-            Me("App_PathNewIssue") = value
-        End Set
-    End Property
-    
-    <Global.System.Configuration.UserScopedSettingAttribute(),  _
-     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
-     Global.System.Configuration.DefaultSettingValueAttribute("10")>  _
-    Public Property Markup_ShapeLineSpacing() As Double
-        Get
-            Return CType(Me("Markup_ShapeLineSpacing"),Double)
-        End Get
-        Set
-            Me("Markup_ShapeLineSpacing") = value
-        End Set
-    End Property
-    
-    <Global.System.Configuration.ApplicationScopedSettingAttribute(),  _
-     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
-     Global.System.Configuration.DefaultSettingValueAttribute("2026-12-15")>  _
-    Public ReadOnly Property App_ReleaseDate() As Date
-        Get
-            Return CType(Me("App_ReleaseDate"),Date)
-        End Get
-    End Property
-    
-    <Global.System.Configuration.UserScopedSettingAttribute(),  _
-     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
-     Global.System.Configuration.DefaultSettingValueAttribute("yyyy-MM-ddThh:mm:ss:fffzzz")>  _
-    Public Property Markup_ShapeDateFormat() As String
-        Get
-            Return CType(Me("Markup_ShapeDateFormat"),String)
-        End Get
-        Set
-            Me("Markup_ShapeDateFormat") = value
-        End Set
-    End Property
-End Class
+                Return defaultInstance
+            End Get
+        End Property
+        
+        <Global.System.Configuration.ApplicationScopedSettingAttribute(),  _
+         Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+         Global.System.Configuration.DefaultSettingValueAttribute("Anthony Duguid")>  _
+        Public ReadOnly Property App_Author() As String
+            Get
+                Return CType(Me("App_Author"),String)
+            End Get
+        End Property
+        
+        <Global.System.Configuration.ApplicationScopedSettingAttribute(),  _
+         Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+         Global.System.Configuration.DefaultSettingValueAttribute("https://github.com/Excel-projects/Excel-Markup/blob/master/README.md")>  _
+        Public ReadOnly Property App_PathReadMe() As String
+            Get
+                Return CType(Me("App_PathReadMe"),String)
+            End Get
+        End Property
+        
+        <Global.System.Configuration.UserScopedSettingAttribute(),  _
+         Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+         Global.System.Configuration.DefaultSettingValueAttribute("Black")>  _
+        Public Property Markup_ShapeLineColor() As Global.System.Drawing.Color
+            Get
+                Return CType(Me("Markup_ShapeLineColor"),Global.System.Drawing.Color)
+            End Get
+            Set
+                Me("Markup_ShapeLineColor") = value
+            End Set
+        End Property
+        
+        <Global.System.Configuration.UserScopedSettingAttribute(),  _
+         Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+         Global.System.Configuration.DefaultSettingValueAttribute("A")>  _
+        Public Property Markup_TriangleRevisionCharacter() As String
+            Get
+                Return CType(Me("Markup_TriangleRevisionCharacter"),String)
+            End Get
+            Set
+                Me("Markup_TriangleRevisionCharacter") = value
+            End Set
+        End Property
+        
+        <Global.System.Configuration.UserScopedSettingAttribute(),  _
+         Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+         Global.System.Configuration.DefaultSettingValueAttribute("")>  _
+        Public Property Markup_LastShapeName() As String
+            Get
+                Return CType(Me("Markup_LastShapeName"),String)
+            End Get
+            Set
+                Me("Markup_LastShapeName") = value
+            End Set
+        End Property
+        
+        <Global.System.Configuration.UserScopedSettingAttribute(),  _
+         Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+         Global.System.Configuration.DefaultSettingValueAttribute("")>  _
+        Public Property App_LogFilePath() As String
+            Get
+                Return CType(Me("App_LogFilePath"),String)
+            End Get
+            Set
+                Me("App_LogFilePath") = value
+            End Set
+        End Property
+        
+        <Global.System.Configuration.UserScopedSettingAttribute(),  _
+         Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+         Global.System.Configuration.DefaultSettingValueAttribute("https://github.com/Excel-projects/Excel-Markup/issues/new")>  _
+        Public Property App_PathNewIssue() As String
+            Get
+                Return CType(Me("App_PathNewIssue"),String)
+            End Get
+            Set
+                Me("App_PathNewIssue") = value
+            End Set
+        End Property
+        
+        <Global.System.Configuration.UserScopedSettingAttribute(),  _
+         Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+         Global.System.Configuration.DefaultSettingValueAttribute("10")>  _
+        Public Property Markup_ShapeLineSpacing() As Double
+            Get
+                Return CType(Me("Markup_ShapeLineSpacing"),Double)
+            End Get
+            Set
+                Me("Markup_ShapeLineSpacing") = value
+            End Set
+        End Property
+        
+        <Global.System.Configuration.ApplicationScopedSettingAttribute(),  _
+         Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+         Global.System.Configuration.DefaultSettingValueAttribute("2026-12-15")>  _
+        Public ReadOnly Property App_ReleaseDate() As Date
+            Get
+                Return CType(Me("App_ReleaseDate"),Date)
+            End Get
+        End Property
+        
+        <Global.System.Configuration.UserScopedSettingAttribute(),  _
+         Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+         Global.System.Configuration.DefaultSettingValueAttribute("yyyy-MM-ddThh:mm:ss:fffzzz")>  _
+        Public Property Markup_ShapeDateFormat() As String
+            Get
+                Return CType(Me("Markup_ShapeDateFormat"),String)
+            End Get
+            Set
+                Me("Markup_ShapeDateFormat") = value
+            End Set
+        End Property
+    End Class
+End Namespace
 
 Namespace My
     
@@ -173,9 +175,9 @@ Namespace My
     Friend Module MySettingsProperty
         
         <Global.System.ComponentModel.Design.HelpKeywordAttribute("My.Settings")>  _
-        Friend ReadOnly Property Settings() As Global.Markup.MySettings
+        Friend ReadOnly Property Settings() As Global.Markup.My.MySettings
             Get
-                Return Global.Markup.MySettings.Default
+                Return Global.Markup.My.MySettings.Default
             End Get
         End Property
     End Module

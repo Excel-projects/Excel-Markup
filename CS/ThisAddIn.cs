@@ -14,11 +14,7 @@ namespace Markup
         /// <summary> 
         /// This method is used to handle events in the ribbon
         /// </summary>
-        public static Excel.Application e_application;
-        /// <summary> 
-        /// This method is used to handle events in the ribbon
-        /// </summary>
-        public static Office.IRibbonUI e_ribbon;
+        private Ribbon ribbon;
 
         /// <summary>
         /// This method is triggered on the startup of the addin
@@ -27,8 +23,7 @@ namespace Markup
         /// <param name="e"></param>
         private void ThisAddIn_Startup(object sender, System.EventArgs e)
         {
-            e_application = this.Application;
-            e_application.SheetSelectionChange += new Excel.AppEvents_SheetSelectionChangeEventHandler(e_Application_SheetSelectionChange);
+            this.Application.SheetSelectionChange += e_Application_SheetSelectionChange;
         }
 
         /// <summary> 
@@ -39,7 +34,6 @@ namespace Markup
         /// <remarks></remarks>
         private void e_Application_SheetSelectionChange(object sh, Excel.Range target)
         {
-            //e_ribbon.Invalidate();  //this is currently messing up the color selection in the ribbon ALD 20160112
         }
 
         /// <summary>
@@ -49,8 +43,8 @@ namespace Markup
         /// <param name="e"></param>
         private void ThisAddIn_Shutdown(object sender, System.EventArgs e)
         {
-            e_application.SheetSelectionChange -= new Excel.AppEvents_SheetSelectionChangeEventHandler(e_Application_SheetSelectionChange);
-            e_application = null;
+            this.Application.SheetSelectionChange -= e_Application_SheetSelectionChange;
+            ribbon = null;
         }
 
         /// <summary>
@@ -59,7 +53,15 @@ namespace Markup
         /// <returns></returns>
         protected override Microsoft.Office.Core.IRibbonExtensibility CreateRibbonExtensibilityObject()
         {
-            return new Ribbon();
+            var settings = new RibbonSettingsService();
+            ribbon = new Ribbon();
+            var viewModel = new RibbonViewModel(
+                new ExcelRibbonSelectionState(() => this.Application),
+                settings,
+                new RibbonCommandDispatcher(ribbon.ExecuteCommand),
+                ribbon.InvalidateRibbon);
+            ribbon.Initialize(viewModel, settings);
+            return ribbon;
         }
 
         #region VSTO generated code

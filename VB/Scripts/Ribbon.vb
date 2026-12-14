@@ -16,7 +16,11 @@ Namespace Scripts
     Public Class Ribbon
         Implements Office.IRibbonExtensibility
         Private ribbon As Office.IRibbonUI
-        Public Shared ribbonref As Ribbon
+        Private viewModel As RibbonViewModel
+        Private settingsService As IRibbonSettingsService
+        Private settingsControl As Global.Markup.Settings
+        Private settingsTaskPane As Microsoft.Office.Tools.CustomTaskPane
+        Private lineNumber As Integer
 
 #Region "  Ribbon Events  "
 
@@ -41,6 +45,13 @@ Namespace Scripts
             Next
             Return Nothing
         End Function
+
+        Friend Sub Initialize(ribbonViewModel As RibbonViewModel, ribbonSettingsService As IRibbonSettingsService)
+            If ribbonViewModel Is Nothing Then Throw New ArgumentNullException(NameOf(ribbonViewModel))
+            If ribbonSettingsService Is Nothing Then Throw New ArgumentNullException(NameOf(ribbonSettingsService))
+            viewModel = ribbonViewModel
+            settingsService = ribbonSettingsService
+        End Sub
 
         Public Sub Ribbon_Load(ByVal ribbonUI As Office.IRibbonUI)
             Me.ribbon = ribbonUI
@@ -74,7 +85,7 @@ Namespace Scripts
 
                 Select Case control.Id
                     Case "btnRev", "btnCloudAll", "btnCloudHold", "btnCloudHatch", "btnAreaHatch", "btnCloudPartLeft", "btnCloudPartRight", "btnCloudPartTop", "btnCloudPartBottom"
-                        Return ErrorHandler.IsEnabled(False)
+                        Return viewModel IsNot Nothing AndAlso viewModel.IsEnabled(control.Id)
                     Case Else
                         Return False
                 End Select
@@ -101,10 +112,10 @@ Namespace Scripts
                         Dim AppVersion As String = My.Application.Info.Version.Major & "." & My.Application.Info.Version.Minor & "." & My.Application.Info.Version.Build & "." & My.Application.Info.Version.Revision
                         Return My.Application.Info.Title.Replace("&", "&&") + " " + AppVersion
                     Case "txtReleaseDate"
-                        Dim dteCreateDate As DateTime = My.Settings.App_ReleaseDate
+                        Dim dteCreateDate As DateTime = If(viewModel Is Nothing, My.Settings.App_ReleaseDate, viewModel.ReleaseDate)
                         Return dteCreateDate.ToString("dd-MMM-yyyy")
                     Case "txtRevisionCharacter"
-                        Return My.Settings.Markup_TriangleRevisionCharacter
+                        Return If(viewModel Is Nothing, My.Settings.Markup_TriangleRevisionCharacter, viewModel.RevisionCharacter)
                     Case Else
                         Return String.Empty
                 End Select
@@ -162,32 +173,18 @@ Namespace Scripts
 
         End Function
 
+        Public Sub OnAction_Dropdown(ByVal control As Office.IRibbonControl, itemId As String, index As Integer)
+            MyAction(control, itemId, index)
+        End Sub
+
         Public Sub MyAction(ByVal Control As Office.IRibbonControl, ItemId As String, Index As Integer)
             Try
-                Select Case Control.Id.ToString
-                    Case "drpColorType"
-                        Select Case Index
-                            Case 0
-                                My.Settings.Markup_ShapeLineColor = System.Drawing.Color.Black
-                            Case 1
-                                My.Settings.Markup_ShapeLineColor = System.Drawing.Color.Green
-                            Case 2
-                                My.Settings.Markup_ShapeLineColor = System.Drawing.Color.Red
-                            Case 3
-                                My.Settings.Markup_ShapeLineColor = System.Drawing.Color.Blue
-                            Case Else
-                                My.Settings.Markup_ShapeLineColor = System.Drawing.Color.Black
-                        End Select
-                    Case Else
-                        'nothing
-                End Select
-
-            Catch ex As Exception
+                Using New ExcelApplicationStateScope()
+                    If Control.Id = "drpColorType" AndAlso viewModel IsNot Nothing Then viewModel.SetColorByIndex(Index)
+                End Using
+            Catch ex As Exception When ErrorHandler.IsExpectedException(ex)
                 ErrorHandler.DisplayMessage(ex)
-                My.Settings.Markup_ShapeLineColor = System.Drawing.Color.Black
-
             End Try
-
         End Sub
 
         Public Sub GetSelectedItemID(ByVal Control As Office.IRibbonControl, ByRef itemID As Object)
@@ -209,43 +206,42 @@ Namespace Scripts
 
         Public Sub OnAction(ByVal control As Office.IRibbonControl)
             Try
+                Using New ExcelApplicationStateScope()
+                    If viewModel IsNot Nothing Then viewModel.Execute(control.Id)
+                End Using
+            Catch ex As Exception When ErrorHandler.IsExpectedException(ex)
+                ErrorHandler.DisplayMessage(ex)
+            End Try
+        End Sub
 
-                Select Case control.Id
-                    Case "btnSelectColor"
-                        SelectLineColor()
-                    Case "btnUpdateColor"
-                        'UpdateLineColor()
-                    Case "btnRev"
-                        CreateRevisionTriangle()
-                    Case "btnCloudAll"
-                        CreateCloudPart("ALL")
-                    Case "btnCloudHold"
-                        CreateCloudHold()
-                    Case "btnCloudHatch"
-                        CreateCloudHatch()
-                    Case "btnAreaHatch"
-                        CreateAreaHatching()
-                    Case "btnCloudPartLeft"
-                        CreateCloudPart("L")
-                    Case "btnCloudPartRight"
-                        CreateCloudPart("R")
-                    Case "btnCloudPartTop"
-                        CreateCloudPart("T")
-                    Case "btnCloudPartBottom"
-                        CreateCloudPart("B")
-                    Case "btnRemoveLastShape"
-                        RemoveLastShape()
-                    Case "btnRemoveAllShapes"
-                        RemoveAllShapes()
-                    Case "btnSettings"
-                        OpenSettings()
-                    Case "btnOpenReadMe"
-                        OpenReadMe()
-                    Case "btnOpenNewIssue"
-                        'OpenNewIssue()
-                End Select
+        Friend Sub ExecuteCommand(controlId As String)
+            lineNumber = 0
+            Select Case controlId
+                Case "btnSelectColor" : SelectLineColor()
+                Case "btnUpdateColor" : UpdateLineColor()
+                Case "btnRev" : CreateRevisionTriangle()
+                Case "btnCloudAll" : CreateCloudPart("ALL")
+                Case "btnCloudHold" : CreateCloudHold()
+                Case "btnCloudHatch" : CreateCloudHatch()
+                Case "btnAreaHatch" : CreateAreaHatching()
+                Case "btnCloudPartLeft" : CreateCloudPart("L")
+                Case "btnCloudPartRight" : CreateCloudPart("R")
+                Case "btnCloudPartTop" : CreateCloudPart("T")
+                Case "btnCloudPartBottom" : CreateCloudPart("B")
+                Case "btnRemoveLastShape" : RemoveLastShape()
+                Case "btnRemoveAllShapes" : RemoveAllShapes()
+                Case "btnSettings" : OpenSettings()
+                Case "btnOpenReadMe" : OpenReadMe()
+                Case "btnOpenNewIssue" : OpenNewIssue()
+            End Select
+        End Sub
 
-            Catch ex As Exception
+        Public Sub OnChange(ByVal control As Office.IRibbonControl, ByRef text As String)
+            Try
+                Using New ExcelApplicationStateScope()
+                    If control.Id = "txtRevisionCharacter" AndAlso viewModel IsNot Nothing Then viewModel.SetRevisionCharacter(text)
+                End Using
+            Catch ex As Exception When ErrorHandler.IsExpectedException(ex)
                 ErrorHandler.DisplayMessage(ex)
             End Try
         End Sub
@@ -257,48 +253,46 @@ Namespace Scripts
         Public Sub CreateRevisionTriangle()
             Try
                 If ErrorHandler.IsEnabled() Then
-                    Dim ShapeFirstCnt As Integer = Globals.ThisAddIn.Application.ActiveSheet.Shapes.Count
-                    Dim triArray(0 To 3, 0 To 1) As Single
-                    Dim x As Integer = 0
-                    Dim y As Integer = Globals.ThisAddIn.Application.Selection.Top
-                    Dim h As Integer = Globals.ThisAddIn.Application.Selection.RowHeight
-                    Dim w As Integer = Convert.ToInt32(h * 2.2 / Math.Sqrt(3))
-                    Dim f As Integer = Globals.ThisAddIn.Application.Selection.Font.Size
-                    If Globals.ThisAddIn.Application.Selection.HorizontalAlignment = Excel.XlHAlign.xlHAlignCenter And Globals.ThisAddIn.Application.Selection.Width > w Then
-                        x = Globals.ThisAddIn.Application.Selection.Left + (Globals.ThisAddIn.Application.Selection.Width - w) / 2
-                    Else
-                        x = Globals.ThisAddIn.Application.Selection.Left
-                    End If
-                    triArray(0, 0) = CSng(x + w / 2)
-                    triArray(0, 1) = y
-                    triArray(1, 0) = x
-                    triArray(1, 1) = y + h
-                    triArray(2, 0) = x + w
-                    triArray(2, 1) = y + h
-                    triArray(3, 0) = CSng(x + w / 2)
-                    triArray(3, 1) = y
-
-                    Dim tri As String = Globals.ThisAddIn.Application.ActiveSheet.Shapes.AddPolyline(triArray).Name
-                    Globals.ThisAddIn.Application.ActiveSheet.Shapes(tri).Line.Weight = 1.5 'reset the line weight of the triangle
-                    Globals.ThisAddIn.Application.ActiveSheet.Shapes.AddTextbox(Microsoft.Office.Core.MsoTextOrientation.msoTextOrientationHorizontal, CSng(x), CSng(y + h * 0.2), CSng(w), CSng(h * 0.8)).Select() 'make the textbox wider
-                    Globals.ThisAddIn.Application.Selection.Characters.Text = My.Settings.Markup_TriangleRevisionCharacter
-                    Globals.ThisAddIn.Application.Selection.Font.Color = My.Settings.Markup_ShapeLineColor
-                    Globals.ThisAddIn.Application.Selection.Font.Size = f '* 0.8 'may want to make this smaller
-                    Globals.ThisAddIn.Application.Selection.Border.LineStyle = Excel.Constants.xlNone
-                    Globals.ThisAddIn.Application.Selection.Interior.ColorIndex = Excel.Constants.xlNone
-                    Globals.ThisAddIn.Application.Selection.Shadow = False
-                    Globals.ThisAddIn.Application.Selection.RoundedCorners = False
-                    Globals.ThisAddIn.Application.Selection.HorizontalAlignment = Excel.Constants.xlCenter
-                    Globals.ThisAddIn.Application.Selection.VerticalAlignment = Excel.Constants.xlCenter
-                    Globals.ThisAddIn.Application.Selection.AutoSize = True
-
-                    Dim ShapeLastCnt As Integer = Globals.ThisAddIn.Application.ActiveSheet.Shapes.Count
-                    CreateShapeGroup(ShapeLastCnt, ShapeFirstCnt)
-                    'Globals.ThisAddIn.Application.ActiveSheet.Shapes.Range(Range(tri, tb)).Group.Select()
-                    Globals.ThisAddIn.Application.ActiveSheet.Shapes(tri).select()
-                    Globals.ThisAddIn.Application.Selection.Interior.Pattern = Excel.XlPattern.xlPatternNone 'added for Excel 2007
-                    SetLineColor()
-                    Globals.ThisAddIn.Application.ActiveCell.Select()
+                    Dim selectedRange As Excel.Range = Nothing
+                    Dim selectedFont As Excel.Font = Nothing
+                    Dim triangleShape As Excel.Shape = Nothing
+                    Try
+                        selectedRange = TryCast(Globals.ThisAddIn.Application.Selection, Excel.Range)
+                        selectedFont = selectedRange.Font
+                        Dim y As Double = selectedRange.Top
+                        Dim h As Double = selectedRange.RowHeight
+                        Dim f As Double = selectedFont.Size
+                        Dim geometry As TriangleGeometry = ShapeGeometry.CreateTriangle(selectedRange.Left, y, selectedRange.Width, h, selectedRange.HorizontalAlignment = Excel.XlHAlign.xlHAlignCenter)
+                        Dim x As Double = geometry.Left
+                        Dim w As Double = geometry.Width
+                        Dim triArray(,) As Single = geometry.Points
+                        Dim ShapeFirstCnt As Integer = Globals.ThisAddIn.Application.ActiveSheet.Shapes.Count
+                        triangleShape = Globals.ThisAddIn.Application.ActiveSheet.Shapes.AddPolyline(triArray)
+                        triangleShape.Name = "RevTri " & DateTime.Now.ToString(My.Settings.Markup_ShapeDateFormat) & "1"
+                        triangleShape.Line.Weight = 1.5
+                        Dim tri As String = triangleShape.Name
+                        Globals.ThisAddIn.Application.ActiveSheet.Shapes.AddTextbox(Microsoft.Office.Core.MsoTextOrientation.msoTextOrientationHorizontal, CSng(x), CSng(y + h * 0.2), CSng(w), CSng(h * 0.8)).Select()
+                        Globals.ThisAddIn.Application.Selection.Characters.Text = My.Settings.Markup_TriangleRevisionCharacter
+                        Globals.ThisAddIn.Application.Selection.Font.Color = System.Drawing.ColorTranslator.ToOle(My.Settings.Markup_ShapeLineColor)
+                        Globals.ThisAddIn.Application.Selection.Font.Size = f
+                        Globals.ThisAddIn.Application.Selection.Border.LineStyle = Excel.Constants.xlNone
+                        Globals.ThisAddIn.Application.Selection.Interior.ColorIndex = Excel.Constants.xlNone
+                        Globals.ThisAddIn.Application.Selection.Shadow = False
+                        Globals.ThisAddIn.Application.Selection.RoundedCorners = False
+                        Globals.ThisAddIn.Application.Selection.HorizontalAlignment = Excel.Constants.xlCenter
+                        Globals.ThisAddIn.Application.Selection.VerticalAlignment = Excel.Constants.xlCenter
+                        Globals.ThisAddIn.Application.Selection.AutoSize = True
+                        Dim ShapeLastCnt As Integer = Globals.ThisAddIn.Application.ActiveSheet.Shapes.Count
+                        CreateShapeGroup(ShapeLastCnt, ShapeFirstCnt)
+                        Globals.ThisAddIn.Application.ActiveSheet.Shapes(tri).Select()
+                        Globals.ThisAddIn.Application.Selection.Interior.Pattern = Excel.XlPattern.xlPatternNone
+                        SetLineColor()
+                        Globals.ThisAddIn.Application.ActiveCell.Select()
+                    Finally
+                        ComObjectHelper.Release(triangleShape)
+                        ComObjectHelper.Release(selectedFont)
+                        ComObjectHelper.Release(selectedRange)
+                    End Try
                 End If
 
             Catch ex As Exception
@@ -358,90 +352,109 @@ Namespace Scripts
         End Sub
 
         Public Sub CreateAreaHatching()
+            Dim selectedRange As Excel.Range = Nothing
+            Dim areas As Excel.Areas = Nothing
+            Dim singleArea As Excel.Range = Nothing
             Try
-                If ErrorHandler.IsEnabled() Then
-                    Dim SingleArea As Excel.Range 'Object Excel.Areas
-                    Dim SelectAreaCnt As Integer = Globals.ThisAddIn.Application.Selection.Areas.Count
-                    Dim ShapeFirstCnt As Integer = Globals.ThisAddIn.Application.ActiveSheet.Shapes.Count
-                    If SelectAreaCnt > 1 Then
-                        For Each SingleArea In Globals.ThisAddIn.Application.Selection.Areas
-                            CreateHatchArea(SingleArea.Left, SingleArea.Top, SingleArea.Height, SingleArea.Width)
-                        Next
-                    Else
-                        CreateHatchArea(Globals.ThisAddIn.Application.Selection.Left, Globals.ThisAddIn.Application.Selection.Top, Globals.ThisAddIn.Application.Selection.Height, Globals.ThisAddIn.Application.Selection.Width)
-                    End If
-                    Dim CntShapeLast As Integer = Globals.ThisAddIn.Application.ActiveSheet.Shapes.Count
-                    CreateShapeGroup(CntShapeLast, ShapeFirstCnt)
-                End If
-
-            Catch ex As Exception
+                If Not ErrorHandler.IsEnabled(True) Then Return
+                selectedRange = TryCast(Globals.ThisAddIn.Application.Selection, Excel.Range)
+                areas = selectedRange.Areas
+                Dim firstShapeCount As Integer = Globals.ThisAddIn.Application.ActiveSheet.Shapes.Count
+                For index As Integer = 1 To areas.Count
+                    singleArea = areas.Item(index)
+                    CreateHatchArea(singleArea.Left, singleArea.Top, singleArea.Height, singleArea.Width)
+                    ComObjectHelper.Release(singleArea)
+                Next
+                CreateShapeGroup(Globals.ThisAddIn.Application.ActiveSheet.Shapes.Count, firstShapeCount)
+            Catch ex As Exception When ErrorHandler.IsExpectedException(ex)
                 ErrorHandler.DisplayMessage(ex)
-
+            Finally
+                ComObjectHelper.Release(singleArea)
+                ComObjectHelper.Release(areas)
+                ComObjectHelper.Release(selectedRange)
             End Try
-
         End Sub
 
         Public Sub SelectLineColor()
-            My.Settings.Markup_ShapeLineColor = SelectColor()
+            SelectColor()
         End Sub
 
         Public Sub RemoveLastShape()
+            Dim worksheet As Excel.Worksheet = Nothing
+            Dim shapes As Excel.Shapes = Nothing
             Try
-                Dim result As Integer = MessageBox.Show("Are you sure you would like to delete the last shape that has been created?", "Delete Last Shape?", MessageBoxButtons.YesNo, MessageBoxIcon.Question)
-                If result = DialogResult.No Then
-                    Exit Try
-                ElseIf result = DialogResult.Yes Then
-                    Dim xlWorkSheet As Excel.Worksheet = Globals.ThisAddIn.Application.ActiveSheet
-                    Dim strShapeName As String = My.Settings.Markup_LastShapeName
-                    For Each shp In xlWorkSheet.Shapes
-                        ' To avoid datavalidation shape getting deleted
-                        If shp.name = strShapeName Then
-                            shp.Delete()
+                If Not ErrorHandler.IsActiveDocument(True) Then Return
+                If MessageBox.Show("Are you sure you would like to delete the last shape that has been created?", "Delete Last Shape?", MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then Return
+                worksheet = TryCast(Globals.ThisAddIn.Application.ActiveSheet, Excel.Worksheet)
+                shapes = worksheet.Shapes
+                Dim lastShapeName As String = My.Settings.Markup_LastShapeName
+                For index As Integer = 1 To shapes.Count
+                    Dim shape As Excel.Shape = Nothing
+                    Try
+                        shape = shapes.Item(index)
+                        If String.Equals(shape.Name, lastShapeName, StringComparison.Ordinal) Then
+                            shape.Delete()
+                            Exit For
                         End If
-                    Next
-                End If
-
-            Catch ex As Exception
+                    Finally
+                        ComObjectHelper.Release(shape)
+                    End Try
+                Next
+                My.Settings.Markup_LastShapeName = String.Empty
+                settingsService.SaveChanges()
+            Catch ex As Exception When ErrorHandler.IsExpectedException(ex)
                 ErrorHandler.DisplayMessage(ex)
-
+            Finally
+                ComObjectHelper.Release(shapes)
+                ComObjectHelper.Release(worksheet)
             End Try
-
         End Sub
 
         Public Sub RemoveAllShapes()
+            Dim worksheet As Excel.Worksheet = Nothing
+            Dim shapes As Excel.Shapes = Nothing
             Try
-                Dim shp As Excel.Shape
-                Dim xlWorkSheet As Excel.Worksheet = Globals.ThisAddIn.Application.ActiveSheet
-
-                Dim result As Integer = MessageBox.Show("Are you sure you would like to delete all the shapes in the active worksheet?", "Delete All Shapes?", MessageBoxButtons.YesNo, MessageBoxIcon.Question)
-                If result = DialogResult.No Then
-                    Exit Try
-                ElseIf result = DialogResult.Yes Then
-                    ' Loop through all the shapes in the worksheet and delete them
-                    For Each shp In xlWorkSheet.Shapes
-                        ' To avoid datavalidation shape getting deleted
-                        If shp.Type <> 8 Then shp.Delete()
-                    Next
-                End If
-
-            Catch ex As Exception
+                If Not ErrorHandler.IsActiveDocument(True) Then Return
+                If MessageBox.Show("Are you sure you would like to delete all Markup shapes in the active worksheet?", "Delete All Shapes?", MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then Return
+                worksheet = TryCast(Globals.ThisAddIn.Application.ActiveSheet, Excel.Worksheet)
+                shapes = worksheet.Shapes
+                Dim productPrefix As String = My.Application.Info.Title.ToLowerInvariant()
+                For index As Integer = shapes.Count To 1 Step -1
+                    Dim shape As Excel.Shape = Nothing
+                    Try
+                        shape = shapes.Item(index)
+                        Dim isMarkupShape As Boolean = shape.Type = Microsoft.Office.Core.MsoShapeType.msoGroup OrElse shape.Type = Microsoft.Office.Core.MsoShapeType.msoLine OrElse shape.Type = Microsoft.Office.Core.MsoShapeType.msoFreeform
+                        If isMarkupShape AndAlso shape.Name.IndexOf(productPrefix, StringComparison.OrdinalIgnoreCase) >= 0 Then shape.Delete()
+                    Finally
+                        ComObjectHelper.Release(shape)
+                    End Try
+                Next
+                My.Settings.Markup_LastShapeName = String.Empty
+                settingsService.SaveChanges()
+            Catch ex As Exception When ErrorHandler.IsExpectedException(ex)
                 ErrorHandler.DisplayMessage(ex)
-
+            Finally
+                ComObjectHelper.Release(shapes)
+                ComObjectHelper.Release(worksheet)
             End Try
-
         End Sub
 
         Public Sub OpenSettings()
             Try
-                Dim FormSettings As New frmSettings
-                FormSettings.ShowDialog()
-                ribbon.Invalidate()
+                If settingsTaskPane IsNot Nothing Then
+                    settingsTaskPane.Visible = Not settingsTaskPane.Visible
+                    Return
+                End If
 
-            Catch ex As Exception
+                settingsControl = New Global.Markup.Settings(settingsService, AddressOf InvalidateRibbon)
+                settingsTaskPane = Globals.ThisAddIn.CustomTaskPanes.Add(settingsControl, "Settings for " & My.Application.Info.Title)
+                settingsTaskPane.DockPosition = Office.MsoCTPDockPosition.msoCTPDockPositionRight
+                settingsTaskPane.DockPositionRestrict = Office.MsoCTPDockPositionRestrict.msoCTPDockPositionRestrictNoChange
+                settingsTaskPane.Width = 675
+                settingsTaskPane.Visible = True
+            Catch ex As Exception When ErrorHandler.IsExpectedException(ex)
                 ErrorHandler.DisplayMessage(ex)
-
             End Try
-
         End Sub
 
         Public Sub CreateEmailMessage()
@@ -470,90 +483,49 @@ Namespace Scripts
 #Region "  Subroutines  "
 
         Public Sub CreateArc(ByVal x1 As Double, ByVal y1 As Double, ByVal x2 As Double, ByVal y2 As Double, ByVal Length As Double)
+            Dim cloudArc As Excel.Shape = Nothing
+            Dim activeWorksheet As Excel.Worksheet = Nothing
+            Dim shapes As Excel.Shapes = Nothing
             Try
-                If ErrorHandler.IsEnabled() Then
-                    Dim shapeName As String = "CloudArc"
-                    Dim i As Integer = 0
-                    Dim angle As Double = 60
-                    Dim segments As Double = angle / 10
-                    Dim arcArray(0 To CInt(segments), 0 To 1) As Single
-                    Dim theta As Double = Angle * Math.PI / 180
-                    Dim xm As Double = (x1 + x2) / 2
-                    Dim ym As Double = (y1 + y2) / 2
-                    Dim xd As Double = (x2 - x1)
-                    Dim yd As Double = (y2 - y1)
-                    Dim d As Double = Math.Sqrt(xd * xd + yd * yd)
-                    Dim r As Double = d / 2 / Math.Sin(theta / 2)
-                    Dim h As Double = r * Math.Cos(theta / 2)
-                    Dim xc As Double = xm + yd / (2 * Math.Tan(theta / 2))
-                    Dim yc As Double = ym - xd / (2 * Math.Tan(theta / 2))
-                    Dim dtheta As Double = theta / segments
-                    arcArray(0, 0) = CSng(x1)
-                    arcArray(0, 1) = CSng(y1)
-                    Dim a As Double = Math.Atan2(y1 - yc, x1 - xc) - dtheta
-                    'Debug.WriteLine("theta, xm, ym, xd, yd, d, r, h, xc, yc, dtheta: " & theta & ", " & xm & ", " & ym & ", " & xd & ", " & yd & ", " & d & ", " & r & ", " & h & ", " & xc & ", " & yc & ", " & dtheta)
-                    For i = 1 To CInt(segments) - 1
-                        arcArray(i, 0) = CSng(xc + r * Math.Cos(a))
-                        arcArray(i, 1) = CSng(yc + r * Math.Sin(a))
-                        a = a - dtheta
-                    Next
-                    arcArray(i, 0) = CSng(x2)
-                    arcArray(i, 1) = CSng(y2)
-                    Dim cloudArc As Excel.Shape = Globals.ThisAddIn.Application.ActiveSheet.Shapes.AddPolyline(arcArray)
-                    cloudArc.Select()
-                    cloudArc.Name = shapeName + " " + DateTime.Now.ToString(My.Settings.Markup_ShapeDateFormat)
-                    Globals.ThisAddIn.Application.Selection.Interior.Pattern = Excel.Constants.xlNone
-                    SetLineColor()
-                End If
-
-            Catch ex As Exception
+                Dim shapeName As String = My.Application.Info.Title.ToLowerInvariant()
+                Dim arcArray(,) As Single = ShapeGeometry.CreateCloudArc(x1, y1, x2, y2)
+                activeWorksheet = TryCast(Globals.ThisAddIn.Application.ActiveSheet, Excel.Worksheet)
+                shapes = activeWorksheet.Shapes
+                cloudArc = shapes.AddPolyline(arcArray)
+                cloudArc.Select()
+                cloudArc.Name = shapeName & " " & DateTime.Now.ToString(My.Settings.Markup_ShapeDateFormat) & lineNumber.ToString()
+                lineNumber += 1
+                Globals.ThisAddIn.Application.Selection.Interior.Pattern = Excel.Constants.xlNone
+                SetLineColor()
+            Catch ex As Exception When ErrorHandler.IsExpectedException(ex)
                 ErrorHandler.DisplayMessage(ex)
-
+            Finally
+                ComObjectHelper.Release(cloudArc)
+                ComObjectHelper.Release(shapes)
+                ComObjectHelper.Release(activeWorksheet)
             End Try
-
         End Sub
 
         Public Sub CreateCloudLine(ByVal x1 As Double, ByVal y1 As Double, ByVal x2 As Double, ByVal y2 As Double)
             Try
-                If ErrorHandler.IsEnabled() Then
-                    Dim shapeName As String = "CloudLine"
-                    Dim length As Double = My.Settings.Markup_ShapeLineSpacing
-                    Dim i As Integer = 0
-                    Dim x As Double = 0
-                    Dim y As Double = 0
-                    Dim dx As Double = x2 - x1
-                    Dim dy As Double = y2 - y1
-                    Dim d As Double = Math.Sqrt(dx * dx + dy * dy)
-                    Dim segments As Double = Fix(d / length)
-                    If segments < 2 Then segments = 2
-                    Dim deltax As Double = (dx / segments)
-                    Dim deltay As Double = (dy / segments) ' Convert.ToInt32
-                    Dim xp As Double = x1
-                    Dim yp As Double = y1
-                    Debug.WriteLine("xp, yp, x, y: " & xp & ", " & yp & ", " & x & ", " & y)
-                    For i = 1 To CInt(segments)
-                        x = xp + deltax
-                        y = yp + deltay
-                        CreateArc(xp, yp, x, y, length)
-                        xp = x : yp = y
-                    Next
-                End If
-
-            Catch ex As Exception
+                Dim shapeCountBefore As Integer = Globals.ThisAddIn.Application.ActiveSheet.Shapes.Count
+                Dim length As Double = My.Settings.Markup_ShapeLineSpacing
+                For Each segment As ShapeLine In ShapeGeometry.GetCloudLineSegments(x1, y1, x2, y2, length)
+                    CreateArc(segment.X1, segment.Y1, segment.X2, segment.Y2, length)
+                Next
+                CreateShapeGroup(Globals.ThisAddIn.Application.ActiveSheet.Shapes.Count, shapeCountBefore)
+            Catch ex As Exception When ErrorHandler.IsExpectedException(ex)
                 ErrorHandler.DisplayMessage(ex)
-
             End Try
-
         End Sub
 
         Public Sub CreateCloudPart(ByVal CloudPart As String)
             Try
                 If ErrorHandler.IsEnabled() Then
-                    Dim i As Integer = 0
-                    Dim x As Integer = Globals.ThisAddIn.Application.Selection.Left
-                    Dim y As Integer = Globals.ThisAddIn.Application.Selection.Top
-                    Dim h As Integer = Globals.ThisAddIn.Application.Selection.Height
-                    Dim w As Integer = Globals.ThisAddIn.Application.Selection.Width
+                    Dim x As Double = Globals.ThisAddIn.Application.Selection.Left
+                    Dim y As Double = Globals.ThisAddIn.Application.Selection.Top
+                    Dim h As Double = Globals.ThisAddIn.Application.Selection.Height
+                    Dim w As Double = Globals.ThisAddIn.Application.Selection.Width
                     Dim ShapeFirstCnt As Integer = Globals.ThisAddIn.Application.ActiveSheet.Shapes.Count
                     If CloudPart = "B" Or CloudPart = "ALL" Then
                         CreateCloudLine(x, y + h, x + w, y + h)
@@ -580,159 +552,165 @@ Namespace Scripts
 
         Public Sub CreateHatchArea(ByVal x As Double, ByVal y As Double, ByVal h As Double, ByVal w As Double)
             Try
-                If ErrorHandler.IsEnabled() Then
-                    Dim length As Double = My.Settings.Markup_ShapeLineSpacing
-                    Dim xx1, yy1 As Double
-                    Dim xx2, yy2 As Double
-                    Dim x1 As Double = x + y
-                    Dim x2 As Double = Fix(x1 / length)
-                    Dim x3 As Double = (x2 + 1) * length
-                    Dim xDiff As Double = x3 - x1
-                    Dim xl As Double = x
-                    Dim xr As Double = x + w
-                    Dim xw As Double = w
-                    Dim yt As Double = y
-                    Dim yb As Double = y + h
-                    Dim yw As Double = h
-                    Dim xsp As Double = x + xDiff
-                    Dim ysp As Double = yt + xDiff
-                    If xw >= yw Then
-                        While xsp < xr + yw
-                            If xsp - xl < yb - yt Then
-                                xx1 = xsp
-                                yy1 = yt
-                                xx2 = xl
-                                yy2 = yt + (xx1 - xl)
-                            Else
-                                If xsp <= xr Then
-                                    xx1 = xsp
-                                    yy1 = yt
-                                    xx2 = xx1 - yw
-                                    yy2 = yb
-                                Else
-                                    xx2 = xsp - yw
-                                    yy2 = yb
-                                    xx1 = xr
-                                    yy1 = yb - (xr - xx2)
-                                End If
-                            End If
-                            Globals.ThisAddIn.Application.ActiveSheet.Shapes.AddLine(CSng(xx1), CSng(yy1), CSng(xx2), CSng(yy2)).Select()
-                            SetLineColor()
-                            xsp = xsp + length
-                        End While
-                    Else
-                        While ysp < yb + xw
-                            If ysp - yt < xw Then
-                                xx2 = xl
-                                yy2 = ysp
-                                xx1 = xl + (yy2 - yt)
-                                yy1 = yt
-                            Else
-                                If ysp <= yb Then
-                                    xx2 = xl
-                                    yy2 = ysp
-                                    xx1 = xr
-                                    yy1 = yy2 - xw
-                                Else
-                                    xx1 = xr
-                                    xx2 = xl + (ysp - yb)
-                                    yy2 = yb
-                                    yy1 = yb - (xr - xx2)
-                                End If
-                            End If
-                            Globals.ThisAddIn.Application.ActiveSheet.Shapes.AddLine(CSng(xx1), CSng(yy1), CSng(xx2), CSng(yy2)).Select()
-                            SetLineColor()
-                            ysp = ysp + length
-                        End While
-                    End If
-                End If
-
-            Catch ex As Exception
+                If Not ErrorHandler.IsEnabled(True) Then Return
+                Dim shapeName As String = My.Application.Info.Title.ToLowerInvariant()
+                Dim spacing As Double = My.Settings.Markup_ShapeLineSpacing
+                For Each line As ShapeLine In ShapeGeometry.GetHatchLines(x, y, h, w, spacing)
+                    Dim hatchLine As Excel.Shape = Nothing
+                    Try
+                        hatchLine = Globals.ThisAddIn.Application.ActiveSheet.Shapes.AddLine(CSng(line.X1), CSng(line.Y1), CSng(line.X2), CSng(line.Y2))
+                        hatchLine.Name = shapeName & " " & DateTime.Now.ToString(My.Settings.Markup_ShapeDateFormat) & lineNumber.ToString()
+                        lineNumber += 1
+                        hatchLine.Select()
+                        SetLineColor()
+                    Finally
+                        ComObjectHelper.Release(hatchLine)
+                    End Try
+                Next
+            Catch ex As Exception When ErrorHandler.IsExpectedException(ex)
                 ErrorHandler.DisplayMessage(ex)
-
             End Try
-
         End Sub
 
         Public Sub CreateShapeGroup(ByVal ShapeLast As Integer, ByVal ShapeFirst As Integer)
+            Dim shapeRange As Excel.ShapeRange = Nothing
+            Dim shapes As Excel.Shapes = Nothing
             Try
-                Dim arrShape() As String
-                Dim ShapeCnt As Integer = 0
-                Dim i As Integer
-                If ShapeLast > ShapeFirst Then
-                    ShapeCnt = 1
-                    ReDim arrShape(0 To ShapeLast - ShapeFirst) 'changed to 0
-                    For i = ShapeFirst + 1 To ShapeLast
-                        arrShape(ShapeCnt) = Globals.ThisAddIn.Application.ActiveSheet.Shapes.Item(i).Name
-                        ShapeCnt += 1
-                    Next
-                    Dim shpGroup As Excel.ShapeRange = Globals.ThisAddIn.Application.ActiveSheet.Shapes.Range(arrShape)  'grouping error in 2007 has to do with images  24-NOV-2010 ALD
-                    shpGroup.Group()
-                    shpGroup.Select()
-                    My.Settings.Markup_LastShapeName = shpGroup.Name
+                If ShapeLast <= ShapeFirst Then Return
+                shapes = Globals.ThisAddIn.Application.ActiveSheet.Shapes
+                Dim shapeNames As New List(Of Object)()
+                For index As Integer = ShapeFirst + 1 To ShapeLast
+                    Dim shape As Excel.Shape = Nothing
+                    Try
+                        shape = shapes.Item(index)
+                        shapeNames.Add(shape.Name)
+                    Finally
+                        ComObjectHelper.Release(shape)
+                    End Try
+                Next
 
+                If shapeNames.Count > 1 Then
+                    shapeRange = shapes.Range(shapeNames.ToArray())
+                    shapeRange.Group()
+                    shapeRange.Name = My.Application.Info.Title.ToLowerInvariant() & " " & DateTime.Now.ToString(My.Settings.Markup_ShapeDateFormat) & lineNumber.ToString()
+                    lineNumber += 1
+                    shapeRange.Select()
+                    My.Settings.Markup_LastShapeName = shapeRange.Name
+                Else
+                    Dim shape As Excel.Shape = Nothing
+                    Try
+                        shape = shapes.Item(ShapeLast)
+                        My.Settings.Markup_LastShapeName = shape.Name
+                    Finally
+                        ComObjectHelper.Release(shape)
+                    End Try
                 End If
-
-            Catch ex As Exception
+                settingsService.SaveChanges()
+            Catch ex As Exception When ErrorHandler.IsExpectedException(ex)
                 ErrorHandler.DisplayMessage(ex)
-
+            Finally
+                ComObjectHelper.Release(shapeRange)
+                ComObjectHelper.Release(shapes)
             End Try
-
         End Sub
 
         Public Sub SetLineColor()
+            Dim selectedShapes As Excel.ShapeRange = Nothing
+            Dim line As Excel.LineFormat = Nothing
+            Dim foregroundColor As Excel.ColorFormat = Nothing
             Try
-                Globals.ThisAddIn.Application.Selection.ShapeRange.Line.ForeColor.RGB = My.Settings.Markup_ShapeLineColor 'RGB(0, 0, 0)
-
-            Catch ex As Exception
+                selectedShapes = Globals.ThisAddIn.Application.Selection.ShapeRange
+                line = selectedShapes.Line
+                foregroundColor = line.ForeColor
+                line.Visible = Microsoft.Office.Core.MsoTriState.msoTrue
+                foregroundColor.RGB = System.Drawing.ColorTranslator.ToOle(My.Settings.Markup_ShapeLineColor)
+            Catch ex As Exception When ErrorHandler.IsExpectedException(ex)
                 ErrorHandler.DisplayMessage(ex)
-
+            Finally
+                ComObjectHelper.Release(foregroundColor)
+                ComObjectHelper.Release(line)
+                ComObjectHelper.Release(selectedShapes)
             End Try
-
         End Sub
 
         Public Function SelectColor() As System.Drawing.Color
+            Dim selectedShapes As Excel.ShapeRange = Nothing
+            Dim line As Excel.LineFormat = Nothing
+            Dim foregroundColor As Excel.ColorFormat = Nothing
             Try
-                Dim colorDlg As New ColorDialog()
-                If colorDlg.ShowDialog() = DialogResult.OK Then
-                    My.Settings.Markup_ShapeLineColor = colorDlg.Color
+                Using colorDlg As New ColorDialog()
+                    If colorDlg.ShowDialog() = DialogResult.OK Then
+                        viewModel.SetLineColor(colorDlg.Color)
+                    End If
+                End Using
+                If Not ErrorHandler.IsActiveSelection(False) Then
+                    selectedShapes = Globals.ThisAddIn.Application.Selection.ShapeRange
+                    line = selectedShapes.Line
+                    foregroundColor = line.ForeColor
+                    foregroundColor.RGB = System.Drawing.ColorTranslator.ToOle(My.Settings.Markup_ShapeLineColor)
                 End If
                 Return My.Settings.Markup_ShapeLineColor
-
-            Catch ex As Exception
+            Catch ex As Exception When ErrorHandler.IsExpectedException(ex)
                 ErrorHandler.DisplayMessage(ex)
-
                 Return System.Drawing.Color.Black
+            Finally
+                ComObjectHelper.Release(foregroundColor)
+                ComObjectHelper.Release(line)
+                ComObjectHelper.Release(selectedShapes)
             End Try
         End Function
 
         Public Sub OpenFile(ByVal FilePath As String)
+            If String.IsNullOrWhiteSpace(FilePath) Then Return
             Try
-                Dim pStart As New System.Diagnostics.Process
-                If FilePath = String.Empty Then Exit Try
-                pStart.StartInfo.FileName = FilePath
-                pStart.Start()
-
+                Using process As New Process()
+                    process.StartInfo.FileName = FilePath
+                    process.Start()
+                End Using
             Catch ex As System.ComponentModel.Win32Exception
-                'MessageBox.Show("No application is assicated to this file type." & vbCrLf & vbCrLf & FilePath, "No action taken.", MessageBoxButtons.OK, MessageBoxIcon.Information)
-                Exit Try
-
-            Catch ex As Exception
                 ErrorHandler.DisplayMessage(ex)
-
+            Catch ex As IO.IOException
+                ErrorHandler.DisplayMessage(ex)
+            Catch ex As UnauthorizedAccessException
+                ErrorHandler.DisplayMessage(ex)
+            Catch ex As InvalidOperationException
+                ErrorHandler.DisplayMessage(ex)
             End Try
-
         End Sub
 
-        Public Shared Sub InvalidateRibbon()
+        Public Sub InvalidateRibbon()
+            If ribbon IsNot Nothing Then ribbon.Invalidate()
+        End Sub
+
+        Public Sub UpdateLineColor()
+            Dim selectedShapes As Excel.ShapeRange = Nothing
             Try
-                ribbonref.ribbon.Invalidate()
-
-            Catch ex As Exception
+                If ErrorHandler.IsActiveSelection() Then Return
+                selectedShapes = Globals.ThisAddIn.Application.Selection.ShapeRange
+                For index As Integer = 1 To selectedShapes.Count
+                    Dim shape As Excel.Shape = Nothing
+                    Try
+                        shape = selectedShapes.Item(index)
+                        If shape.Type <> Microsoft.Office.Core.MsoShapeType.msoTextBox Then
+                            shape.Select()
+                            SetLineColor()
+                            If shape.Name.StartsWith("RevTri", StringComparison.OrdinalIgnoreCase) Then
+                                Globals.ThisAddIn.Application.Selection.Font.Color = System.Drawing.ColorTranslator.ToOle(My.Settings.Markup_ShapeLineColor)
+                            End If
+                        End If
+                    Finally
+                        ComObjectHelper.Release(shape)
+                    End Try
+                Next
+            Catch ex As Exception When ErrorHandler.IsExpectedException(ex)
                 ErrorHandler.DisplayMessage(ex)
-
+            Finally
+                ComObjectHelper.Release(selectedShapes)
             End Try
+        End Sub
 
+        Public Sub OpenNewIssue()
+            OpenFile(My.Settings.App_PathNewIssue)
         End Sub
 
         Public Sub DebugPoint(x As Double, y As Double)
@@ -753,6 +731,312 @@ Namespace Scripts
 
 #End Region
 
+    End Class
+
+    Public Interface IRibbonSelectionState
+        ReadOnly Property CanMarkup As Boolean
+    End Interface
+
+    Public Interface IRibbonSettingsService
+        ReadOnly Property LineColor As System.Drawing.Color
+        ReadOnly Property RevisionCharacter As String
+        ReadOnly Property ReleaseDate As DateTime
+        Sub SetLineColor(color As System.Drawing.Color)
+        Sub SetRevisionCharacter(character As String)
+        Sub SaveChanges()
+    End Interface
+
+    Public Interface IRibbonCommandService
+        Sub Execute(controlId As String)
+    End Interface
+
+    Public NotInheritable Class ExcelRibbonSelectionState
+        Implements IRibbonSelectionState
+
+        Private ReadOnly application As Excel.Application
+
+        Public Sub New(application As Excel.Application)
+            If application Is Nothing Then Throw New ArgumentNullException(NameOf(application))
+            Me.application = application
+        End Sub
+
+        Public ReadOnly Property CanMarkup As Boolean Implements IRibbonSelectionState.CanMarkup
+            Get
+                Dim activeWorkbook As Excel.Workbook = Nothing
+                Dim activeWorksheet As Excel.Worksheet = Nothing
+                Dim selectedRange As Excel.Range = Nothing
+                Try
+                    activeWorkbook = application.ActiveWorkbook
+                    activeWorksheet = TryCast(application.ActiveSheet, Excel.Worksheet)
+                    selectedRange = TryCast(application.Selection, Excel.Range)
+                    Return activeWorkbook IsNot Nothing AndAlso activeWorksheet IsNot Nothing AndAlso selectedRange IsNot Nothing
+                Catch ex As Exception When ErrorHandler.IsExpectedException(ex)
+                    ErrorHandler.DisplayMessage(ex, True)
+                    Return False
+                Finally
+                    ComObjectHelper.Release(selectedRange)
+                    ComObjectHelper.Release(activeWorksheet)
+                    ComObjectHelper.Release(activeWorkbook)
+                End Try
+            End Get
+        End Property
+    End Class
+
+    Public NotInheritable Class RibbonSettingsService
+        Implements IRibbonSettingsService
+
+        Public ReadOnly Property LineColor As System.Drawing.Color Implements IRibbonSettingsService.LineColor
+            Get
+                Return My.Settings.Markup_ShapeLineColor
+            End Get
+        End Property
+
+        Public ReadOnly Property RevisionCharacter As String Implements IRibbonSettingsService.RevisionCharacter
+            Get
+                Return My.Settings.Markup_TriangleRevisionCharacter
+            End Get
+        End Property
+
+        Public ReadOnly Property ReleaseDate As DateTime Implements IRibbonSettingsService.ReleaseDate
+            Get
+                Return My.Settings.App_ReleaseDate
+            End Get
+        End Property
+
+        Public Sub SetLineColor(color As System.Drawing.Color) Implements IRibbonSettingsService.SetLineColor
+            My.Settings.Markup_ShapeLineColor = color
+            SaveChanges()
+        End Sub
+
+        Public Sub SetRevisionCharacter(character As String) Implements IRibbonSettingsService.SetRevisionCharacter
+            If String.IsNullOrEmpty(character) Then Return
+            My.Settings.Markup_TriangleRevisionCharacter = character.Substring(0, 1)
+            SaveChanges()
+        End Sub
+
+        Public Sub SaveChanges() Implements IRibbonSettingsService.SaveChanges
+            My.Settings.Save()
+        End Sub
+    End Class
+
+    Public NotInheritable Class RibbonCommandDispatcher
+        Implements IRibbonCommandService
+
+        Private ReadOnly executeCommand As Action(Of String)
+
+        Public Sub New(executeCommand As System.Action(Of String))
+            If executeCommand Is Nothing Then Throw New ArgumentNullException(NameOf(executeCommand))
+            Me.executeCommand = executeCommand
+        End Sub
+
+        Public Sub Execute(controlId As String) Implements IRibbonCommandService.Execute
+            executeCommand(controlId)
+        End Sub
+    End Class
+
+    Public NotInheritable Class RibbonViewModel
+        Private ReadOnly selectionState As IRibbonSelectionState
+        Private ReadOnly settings As IRibbonSettingsService
+        Private ReadOnly commands As IRibbonCommandService
+        Private ReadOnly invalidate As System.Action
+
+        Public Sub New(selectionState As IRibbonSelectionState, settings As IRibbonSettingsService, commands As IRibbonCommandService, invalidate As System.Action)
+            If selectionState Is Nothing Then Throw New ArgumentNullException(NameOf(selectionState))
+            If settings Is Nothing Then Throw New ArgumentNullException(NameOf(settings))
+            If commands Is Nothing Then Throw New ArgumentNullException(NameOf(commands))
+            If invalidate Is Nothing Then Throw New ArgumentNullException(NameOf(invalidate))
+            Me.selectionState = selectionState
+            Me.settings = settings
+            Me.commands = commands
+            Me.invalidate = invalidate
+        End Sub
+
+        Public ReadOnly Property RevisionCharacter As String
+            Get
+                Return settings.RevisionCharacter
+            End Get
+        End Property
+
+        Public ReadOnly Property ReleaseDate As DateTime
+            Get
+                Return settings.ReleaseDate
+            End Get
+        End Property
+
+        Public Function IsEnabled(controlId As String) As Boolean
+            Select Case controlId
+                Case "btnRev", "btnCloudAll", "btnCloudHold", "btnCloudHatch", "btnAreaHatch", "btnCloudPartLeft", "btnCloudPartRight", "btnCloudPartTop", "btnCloudPartBottom"
+                    Return selectionState.CanMarkup
+                Case Else
+                    Return False
+            End Select
+        End Function
+
+        Public Sub Execute(controlId As String)
+            commands.Execute(controlId)
+        End Sub
+
+        Public Sub SetColorByIndex(index As Integer)
+            Select Case index
+                Case 0 : SetLineColor(System.Drawing.Color.Black)
+                Case 1 : SetLineColor(System.Drawing.Color.Blue)
+                Case 2 : SetLineColor(System.Drawing.Color.Red)
+                Case 3 : SetLineColor(System.Drawing.Color.Green)
+            End Select
+        End Sub
+
+        Public Sub SetLineColor(color As System.Drawing.Color)
+            settings.SetLineColor(color)
+            invalidate()
+        End Sub
+
+        Public Sub SetRevisionCharacter(character As String)
+            settings.SetRevisionCharacter(character)
+            invalidate()
+        End Sub
+    End Class
+
+    Public Structure ShapeLine
+        Public Sub New(x1 As Double, y1 As Double, x2 As Double, y2 As Double)
+            Me.X1 = x1
+            Me.Y1 = y1
+            Me.X2 = x2
+            Me.Y2 = y2
+        End Sub
+
+        Public Property X1 As Double
+        Public Property Y1 As Double
+        Public Property X2 As Double
+        Public Property Y2 As Double
+    End Structure
+
+    Public NotInheritable Class TriangleGeometry
+        Public Sub New(left As Double, width As Double, points As Single(,))
+            Me.Left = left
+            Me.Width = width
+            Me.Points = points
+        End Sub
+
+        Public ReadOnly Property Left As Double
+        Public ReadOnly Property Width As Double
+        Public ReadOnly Property Points As Single(,)
+    End Class
+
+    Public NotInheritable Class ShapeGeometry
+        Private Sub New()
+        End Sub
+
+        Public Shared Function CreateTriangle(left As Double, top As Double, selectionWidth As Double, height As Double, centerHorizontally As Boolean) As TriangleGeometry
+            Dim width As Double = Convert.ToInt32(height * 2.2 / Math.Sqrt(3))
+            If centerHorizontally AndAlso selectionWidth > width Then left += (selectionWidth - width) / 2
+
+            Dim points(3, 1) As Single
+            points(0, 0) = CSng(left + width / 2)
+            points(0, 1) = CSng(top)
+            points(1, 0) = CSng(left)
+            points(1, 1) = CSng(top + height)
+            points(2, 0) = CSng(left + width)
+            points(2, 1) = CSng(top + height)
+            points(3, 0) = points(0, 0)
+            points(3, 1) = points(0, 1)
+            Return New TriangleGeometry(left, width, points)
+        End Function
+
+        Public Shared Function GetCloudLineSegments(x1 As Double, y1 As Double, x2 As Double, y2 As Double, spacing As Double) As List(Of ShapeLine)
+            ValidateSpacing(spacing)
+            Dim dx As Double = x2 - x1
+            Dim dy As Double = y2 - y1
+            Dim distance As Double = Math.Sqrt(dx * dx + dy * dy)
+            Dim segmentCount As Integer = Convert.ToInt32(Math.Ceiling(distance / spacing))
+            If segmentCount < 2 Then segmentCount = 2
+            Dim deltaX As Double = dx / segmentCount
+            Dim deltaY As Double = dy / segmentCount
+            Dim segments As New List(Of ShapeLine)(segmentCount)
+            Dim startX As Double = x1
+            Dim startY As Double = y1
+            For index As Integer = 0 To segmentCount - 1
+                Dim endX As Double = startX + deltaX
+                Dim endY As Double = startY + deltaY
+                segments.Add(New ShapeLine(startX, startY, endX, endY))
+                startX = endX
+                startY = endY
+            Next
+            Return segments
+        End Function
+
+        Public Shared Function CreateCloudArc(x1 As Double, y1 As Double, x2 As Double, y2 As Double) As Single(,)
+            Const angleDegrees As Integer = 60
+            Const segmentCount As Integer = 6
+            Dim points(segmentCount, 1) As Single
+            Dim theta As Double = angleDegrees * Math.PI / 180
+            Dim midpointX As Double = (x1 + x2) / 2
+            Dim midpointY As Double = (y1 + y2) / 2
+            Dim dx As Double = x2 - x1
+            Dim dy As Double = y2 - y1
+            Dim distance As Double = Math.Sqrt(dx * dx + dy * dy)
+            Dim radius As Double = distance / 2 / Math.Sin(theta / 2)
+            Dim centerX As Double = midpointX + dy / (2 * Math.Tan(theta / 2))
+            Dim centerY As Double = midpointY - dx / (2 * Math.Tan(theta / 2))
+            Dim deltaTheta As Double = theta / segmentCount
+            points(0, 0) = CSng(x1)
+            points(0, 1) = CSng(y1)
+            Dim arcAngle As Double = Math.Atan2(y1 - centerY, x1 - centerX) - deltaTheta
+            For index As Integer = 1 To segmentCount - 1
+                points(index, 0) = CSng(centerX + radius * Math.Cos(arcAngle))
+                points(index, 1) = CSng(centerY + radius * Math.Sin(arcAngle))
+                arcAngle -= deltaTheta
+            Next
+            points(segmentCount, 0) = CSng(x2)
+            points(segmentCount, 1) = CSng(y2)
+            Return points
+        End Function
+
+        Public Shared Function GetHatchLines(x As Double, y As Double, height As Double, width As Double, spacing As Double) As List(Of ShapeLine)
+            ValidateSpacing(spacing)
+            Dim left As Double = x
+            Dim right As Double = x + width
+            Dim top As Double = y
+            Dim bottom As Double = y + height
+            Dim offset As Double = (Math.Floor((x + y) / spacing) + 1) * spacing - (x + y)
+            Dim xPosition As Double = x + offset
+            Dim yPosition As Double = top + offset
+            Dim lines As New List(Of ShapeLine)()
+
+            If width >= height Then
+                While xPosition < right + height
+                    Dim x1, y1, x2, y2 As Double
+                    If xPosition - left < bottom - top Then
+                        x1 = xPosition : y1 = top : x2 = left : y2 = top + (x1 - left)
+                    ElseIf xPosition <= right Then
+                        x1 = xPosition : y1 = top : x2 = x1 - height : y2 = bottom
+                    Else
+                        x2 = xPosition - height : y2 = bottom : x1 = right : y1 = bottom - (right - x2)
+                    End If
+                    lines.Add(New ShapeLine(x1, y1, x2, y2))
+                    xPosition += spacing
+                End While
+            Else
+                While yPosition < bottom + width
+                    Dim x1, y1, x2, y2 As Double
+                    If yPosition - top < width Then
+                        x2 = left : y2 = yPosition : x1 = left + (y2 - top) : y1 = top
+                    ElseIf yPosition <= bottom Then
+                        x2 = left : y2 = yPosition : x1 = right : y1 = y2 - width
+                    Else
+                        x1 = right : x2 = left + (yPosition - bottom) : y2 = bottom : y1 = bottom - (right - x2)
+                    End If
+                    lines.Add(New ShapeLine(x1, y1, x2, y2))
+                    yPosition += spacing
+                End While
+            End If
+            Return lines
+        End Function
+
+        Private Shared Sub ValidateSpacing(spacing As Double)
+            If spacing <= 0 OrElse Double.IsNaN(spacing) OrElse Double.IsInfinity(spacing) Then
+                Throw New ArgumentOutOfRangeException(NameOf(spacing), "Spacing must be a positive finite number.")
+            End If
+        End Sub
     End Class
 
 End Namespace

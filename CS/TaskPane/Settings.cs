@@ -8,9 +8,17 @@ namespace Markup.TaskPane
 
     public partial class Settings : UserControl
     {
+        private readonly Scripts.IRibbonSettingsService settingsService;
+        private readonly Action invalidateRibbon;
 
-        public Settings()
+        public Settings() : this(new Scripts.RibbonSettingsService(), null)
         {
+        }
+
+        public Settings(Scripts.IRibbonSettingsService settingsService, Action invalidateRibbon)
+        {
+            this.settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
+            this.invalidateRibbon = invalidateRibbon;
             InitializeComponent();
             this.pgdSettings.SelectedObject = Properties.Settings.Default;
         }
@@ -38,8 +46,11 @@ namespace Markup.TaskPane
         {
             try
             {
-                Scripts.UserSettingsService.SaveChanges();
-                Scripts.Ribbon.ribbonref.InvalidateRibbon();
+                settingsService.SaveChanges();
+                if (invalidateRibbon != null)
+                {
+                    invalidateRibbon();
+                }
             }
             catch (Exception ex)
             {

@@ -5,16 +5,23 @@ Imports Markup.Scripts
 Partial Public Class Settings
     Inherits UserControl
 
+    Private ReadOnly settingsService As IRibbonSettingsService
+    Private ReadOnly invalidateRibbon As System.Action
+
     Public Sub New()
+        Me.New(New RibbonSettingsService(), Nothing)
+    End Sub
+
+    Public Sub New(settingsService As IRibbonSettingsService, invalidateRibbon As System.Action)
+        If settingsService Is Nothing Then Throw New ArgumentNullException(NameOf(settingsService))
+        Me.settingsService = settingsService
+        Me.invalidateRibbon = invalidateRibbon
         Try
             InitializeComponent()
             Me.pgdSettings.SelectedObject = My.Settings
-
         Catch ex As Exception
             ErrorHandler.DisplayMessage(ex)
-
         End Try
-
     End Sub
 
     Public Shared Sub SetLabelColumnWidth(grid As PropertyGrid, width As Integer)
@@ -48,7 +55,8 @@ Partial Public Class Settings
 
     Private Sub pgdSettings_PropertyValueChanged(s As Object, e As PropertyValueChangedEventArgs) Handles pgdSettings.PropertyValueChanged
         Try
-            Scripts.Ribbon.InvalidateRibbon()
+            settingsService.SaveChanges()
+            If invalidateRibbon IsNot Nothing Then invalidateRibbon()
 
         Catch ex As Exception
             ErrorHandler.DisplayMessage(ex)

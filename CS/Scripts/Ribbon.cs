@@ -12,10 +12,10 @@ namespace Markup.Scripts
     [ComVisible(true)]
     public class Ribbon : Office.IRibbonExtensibility
     {
-        private Office.IRibbonUI ribbon;
-        public static Ribbon ribbonref;
-        public static int LineNbr;
-
+		private Office.IRibbonUI ribbon;
+		private RibbonViewModel viewModel;
+		private IRibbonSettingsService settingsService;
+		private int lineNumber;
 		#region | Task Panes |
 
 		public TaskPane.Settings mySettings;
@@ -54,12 +54,17 @@ namespace Markup.Scripts
             return null;
         }
 
+        internal void Initialize(RibbonViewModel ribbonViewModel, IRibbonSettingsService ribbonSettingsService)
+        {
+            viewModel = ribbonViewModel ?? throw new ArgumentNullException(nameof(ribbonViewModel));
+            settingsService = ribbonSettingsService ?? throw new ArgumentNullException(nameof(ribbonSettingsService));
+        }
+
         public void Ribbon_Load(Office.IRibbonUI ribbonUI)
         {
             try
             {
                 this.ribbon = ribbonUI;
-                ThisAddIn.e_ribbon = ribbonUI;
                 Properties.Settings.Default.Markup_LastShapeName = "";
                 ErrorHandler.SetLogPath();
                 ErrorHandler.CreateLogRecord();
@@ -133,10 +138,10 @@ namespace Markup.Scripts
                     case "txtDescription":
                         return AssemblyInfo.Title.Replace("&", "&&") + " " + AssemblyInfo.AssemblyVersion;
 					case "txtReleaseDate":
-						DateTime dteCreateDate = Properties.Settings.Default.App_ReleaseDate;
+						DateTime dteCreateDate = viewModel == null ? Properties.Settings.Default.App_ReleaseDate : viewModel.ReleaseDate;
 						return dteCreateDate.ToString("dd-MMM-yyyy");
 					case "txtRevisionCharacter":
-						return Properties.Settings.Default.Markup_TriangleRevisionCharacter;
+						return viewModel == null ? Properties.Settings.Default.Markup_TriangleRevisionCharacter : viewModel.RevisionCharacter;
 					default:
                         return string.Empty;
                 }
@@ -235,8 +240,7 @@ namespace Markup.Scripts
                     case "btnCloudPartRight":
                     case "btnCloudPartTop":
                     case "btnCloudPartBottom":
-                        return ErrorHandler.IsActiveDocument(false)
-                            && ErrorHandler.IsActiveSelection(false);
+                        return viewModel != null && viewModel.IsEnabled(control.Id);
                     default:
                         return false;
                 }
@@ -251,113 +255,64 @@ namespace Markup.Scripts
 
         }
 
-        public void OnAction(Office.IRibbonControl control)
-        {
-            try
-            {
-                using (new ExcelApplicationStateScope())
-                {
-                    LineNbr = 0;
-                    switch (control.Id)
-                    {
-                    case "btnSelectColor":
-                        SelectLineColor();
-                        break;
-					case "btnUpdateColor":
-						UpdateLineColor();
-						break;
-					case "btnRev":
-                        CreateRevisionTriangle();
-                        break;
-                    case "btnCloudAll":
-                        CreateCloudPart("ALL");
-                        break;
-                    case "btnCloudHold":
-                        CreateCloudHold();
-                        break;
-                    case "btnCloudHatch":
-                        CreateCloudHatch();
-                        break;
-                    case "btnAreaHatch":
-                        CreateAreaHatching();
-                        break;
-                    case "btnCloudPartLeft":
-                        CreateCloudPart("L");
-                        break;
-                    case "btnCloudPartRight":
-                        CreateCloudPart("R");
-                        break;
-                    case "btnCloudPartTop":
-                        CreateCloudPart("T");
-                        break;
-                    case "btnCloudPartBottom":
-                        CreateCloudPart("B");
-                        break;
-                    case "btnRemoveLastShape":
-                        RemoveLastShape();
-                        break;
-                    case "btnRemoveAllShapes":
-                        RemoveAllShapes();
-                        break;
-                    case "btnSettings":
-                        OpenSettings();
-                        break;
-                    case "btnOpenReadMe":
-                        OpenReadMe();
-                        break;
-                    case "btnOpenNewIssue":
-                        OpenNewIssue();
-                        break;
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                ErrorHandler.DisplayMessage(ex);
-            }
-
-        }
-
-        public void OnAction_Dropdown(Office.IRibbonControl control, string itemId, int index)
-        {
-            try
-            {
-                using (new ExcelApplicationStateScope())
-                {
-                    switch (control.Id)
-                    {
-                    case "drpColorType":
-                        switch (index)
-                        {
-                            case 0:
-                                UserSettingsService.SetMarkupShapeLineColor(System.Drawing.Color.Black);
-                                break;
-                            case 1:
-                                UserSettingsService.SetMarkupShapeLineColor(System.Drawing.Color.Blue);
-                                break;
-                            case 2:
-                                UserSettingsService.SetMarkupShapeLineColor(System.Drawing.Color.Red);
-                                break;
-                            case 3:
-                                UserSettingsService.SetMarkupShapeLineColor(System.Drawing.Color.Green);
-                                break;
-                            default:
-                                UserSettingsService.SetMarkupShapeLineColor(System.Drawing.Color.Black);
-                                break;
-                        }
-                        break;
-                    default:
-                        break;
-                    }
-                }
-
-            }
-            catch (Exception ex)
-            {
-                ErrorHandler.DisplayMessage(ex);
-
+		public void OnAction(Office.IRibbonControl control)
+		{
+			try
+			{
+				using (new ExcelApplicationStateScope())
+				{
+					if (viewModel != null)
+					{
+						viewModel.Execute(control.Id);
+					}
+				}
 			}
+			catch (Exception ex) when (ErrorHandler.IsExpectedException(ex))
+			{
+				ErrorHandler.DisplayMessage(ex);
+			}
+		}
 
+		internal void ExecuteCommand(string controlId)
+		{
+			lineNumber = 0;
+			switch (controlId)
+			{
+				case "btnSelectColor": SelectLineColor(); break;
+				case "btnUpdateColor": UpdateLineColor(); break;
+				case "btnRev": CreateRevisionTriangle(); break;
+				case "btnCloudAll": CreateCloudPart("ALL"); break;
+				case "btnCloudHold": CreateCloudHold(); break;
+				case "btnCloudHatch": CreateCloudHatch(); break;
+				case "btnAreaHatch": CreateAreaHatching(); break;
+				case "btnCloudPartLeft": CreateCloudPart("L"); break;
+				case "btnCloudPartRight": CreateCloudPart("R"); break;
+				case "btnCloudPartTop": CreateCloudPart("T"); break;
+				case "btnCloudPartBottom": CreateCloudPart("B"); break;
+				case "btnRemoveLastShape": RemoveLastShape(); break;
+				case "btnRemoveAllShapes": RemoveAllShapes(); break;
+				case "btnSettings": OpenSettings(); break;
+				case "btnOpenReadMe": OpenReadMe(); break;
+				case "btnOpenNewIssue": OpenNewIssue(); break;
+			}
+		}
+
+		public void OnAction_Dropdown(Office.IRibbonControl control, string itemId, int index)
+		{
+			try
+			{
+				using (new ExcelApplicationStateScope())
+				{
+					if (control.Id == "drpColorType" && viewModel != null)
+					{
+						viewModel.SetColorByIndex(index);
+					}
+				}
+			}
+			catch (Exception ex) when (ErrorHandler.IsExpectedException(ex))
+			{
+				ErrorHandler.DisplayMessage(ex);
+			}
 		}
 
 		public void OnChange(Office.IRibbonControl control, ref string text)
@@ -366,18 +321,13 @@ namespace Markup.Scripts
 			{
 				using (new ExcelApplicationStateScope())
 				{
-					switch (control.Id)
+					if (control.Id == "txtRevisionCharacter" && viewModel != null)
 					{
-					case "txtRevisionCharacter":
-						{
-							UserSettingsService.SetTriangleRevisionCharacter(text);
-							break;
-						}
-				}
+						viewModel.SetRevisionCharacter(text);
+					}
 				}
 			}
-
-			catch (Exception ex)
+			catch (Exception ex) when (ErrorHandler.IsExpectedException(ex))
 			{
 				ErrorHandler.DisplayMessage(ex);
 			}
@@ -759,7 +709,7 @@ namespace Markup.Scripts
                 }
                 else
                 {
-                    mySettings = new TaskPane.Settings();
+                    mySettings = new TaskPane.Settings(settingsService, InvalidateRibbon);
                     myTaskPaneSettings = Globals.ThisAddIn.CustomTaskPanes.Add(mySettings, "Settings for " + Scripts.AssemblyInfo.Title);
                     myTaskPaneSettings.DockPosition = Office.MsoCTPDockPosition.msoCTPDockPositionRight;
                     myTaskPaneSettings.DockPositionRestrict = Office.MsoCTPDockPositionRestrict.msoCTPDockPositionRestrictNoChange;
@@ -808,8 +758,8 @@ namespace Markup.Scripts
                 shapes = activeWorksheet.Shapes;
                 cloudArc = shapes.AddPolyline(arcArray);
                 cloudArc.Select();
-                cloudArc.Name = shapeName + new string(' ', 1) + DateTime.Now.ToString(Properties.Settings.Default.Markup_ShapeDateFormat) + LineNbr.ToString();
-                LineNbr += 1;
+                cloudArc.Name = shapeName + new string(' ', 1) + DateTime.Now.ToString(Properties.Settings.Default.Markup_ShapeDateFormat) + lineNumber.ToString();
+                lineNumber += 1;
                 selectionObject = Globals.ThisAddIn.Application.Selection;
                 selection = selectionObject;
                 interior = selection.Interior;
@@ -852,8 +802,8 @@ namespace Markup.Scripts
                 }
                 shapeRange = Globals.ThisAddIn.Application.ActiveSheet.Shapes.Range(shapes); //.Group();
                 shapeRange.Group();
-                shapeRange.Name = shapeName + new string(' ', 1)  + DateTime.Now.ToString(Properties.Settings.Default.Markup_ShapeDateFormat) + LineNbr.ToString();
-                LineNbr += 1;
+                shapeRange.Name = shapeName + new string(' ', 1)  + DateTime.Now.ToString(Properties.Settings.Default.Markup_ShapeDateFormat) + lineNumber.ToString();
+                lineNumber += 1;
                 cloudLine = Globals.ThisAddIn.Application.ActiveSheet.Shapes(shapeRange.Name);
                 Properties.Settings.Default.Markup_LastShapeName = shapeRange.Name;
                 return cloudLine;
@@ -961,11 +911,11 @@ namespace Markup.Scripts
 						Convert.ToSingle(line.X1), Convert.ToSingle(line.Y1),
 						Convert.ToSingle(line.X2), Convert.ToSingle(line.Y2));
 					hatchLine.Select();
-					hatchLine.Name = shapeName + new string(' ', 1) + DateTime.Now.ToString(Properties.Settings.Default.Markup_ShapeDateFormat) + LineNbr.ToString();
+					hatchLine.Name = shapeName + new string(' ', 1) + DateTime.Now.ToString(Properties.Settings.Default.Markup_ShapeDateFormat) + lineNumber.ToString();
 					shapesList.Add(hatchLine.Name);
 					SetLineColor();
 					ComObjectHelper.Release(ref hatchLine);
-					LineNbr += 1;
+					lineNumber += 1;
 				}
 
 				object[] shapes = shapesList.ToArray();
@@ -1026,7 +976,7 @@ namespace Markup.Scripts
                 {
                     if (colorDlg.ShowDialog() == DialogResult.OK)
                     {
-                        UserSettingsService.SetMarkupShapeLineColor(colorDlg.Color);
+                        viewModel.SetLineColor(colorDlg.Color);
                     }
                 }
                 if (ErrorHandler.IsActiveSelection(false) == false)
@@ -1055,7 +1005,10 @@ namespace Markup.Scripts
 
         public void InvalidateRibbon()
         {
-            ribbon.Invalidate();
+            if (ribbon != null)
+            {
+                ribbon.Invalidate();
+            }
         }
 
 		public void UpdateLineColor()
@@ -1117,23 +1070,154 @@ namespace Markup.Scripts
 
     }
 
-    public static class UserSettingsService
+    public interface IRibbonSelectionState
     {
-        public static void SetMarkupShapeLineColor(System.Drawing.Color color)
+        bool CanMarkup { get; }
+    }
+
+    public interface IRibbonSettingsService
+    {
+        System.Drawing.Color LineColor { get; }
+        string RevisionCharacter { get; }
+        DateTime ReleaseDate { get; }
+        void SetLineColor(System.Drawing.Color color);
+        void SetRevisionCharacter(string character);
+        void SaveChanges();
+    }
+
+    public interface IRibbonCommandService
+    {
+        void Execute(string controlId);
+    }
+
+    public sealed class ExcelRibbonSelectionState : IRibbonSelectionState
+    {
+        private readonly Func<Excel.Application> getApplication;
+
+        public ExcelRibbonSelectionState(Func<Excel.Application> getApplication)
+        {
+            this.getApplication = getApplication ?? throw new ArgumentNullException(nameof(getApplication));
+        }
+
+        public bool CanMarkup
+        {
+            get
+            {
+                Excel.Application application = getApplication();
+                Excel.Workbook workbook = null;
+                Excel.Worksheet worksheet = null;
+                Excel.Range range = null;
+                try
+                {
+                    workbook = application.ActiveWorkbook;
+                    if (workbook == null) return false;
+                    worksheet = application.ActiveSheet as Excel.Worksheet;
+                    if (worksheet == null) return false;
+                    range = application.Selection as Excel.Range;
+                    return range != null;
+                }
+                finally
+                {
+                    ComObjectHelper.Release(ref range);
+                    ComObjectHelper.Release(ref worksheet);
+                    ComObjectHelper.Release(ref workbook);
+                }
+            }
+        }
+    }
+
+    public sealed class RibbonSettingsService : IRibbonSettingsService
+    {
+        public System.Drawing.Color LineColor => Properties.Settings.Default.Markup_ShapeLineColor;
+        public string RevisionCharacter => Properties.Settings.Default.Markup_TriangleRevisionCharacter;
+        public DateTime ReleaseDate => Properties.Settings.Default.App_ReleaseDate;
+
+        public void SetLineColor(System.Drawing.Color color)
         {
             Properties.Settings.Default.Markup_ShapeLineColor = color;
             SaveChanges();
         }
 
-        public static void SetTriangleRevisionCharacter(string character)
+        public void SetRevisionCharacter(string character)
         {
+            if (string.IsNullOrEmpty(character)) return;
             Properties.Settings.Default.Markup_TriangleRevisionCharacter = character;
             SaveChanges();
         }
 
-        public static void SaveChanges()
+        public void SaveChanges()
         {
             Properties.Settings.Default.Save();
+        }
+    }
+
+    public sealed class RibbonCommandDispatcher : IRibbonCommandService
+    {
+        private readonly Action<string> execute;
+
+        public RibbonCommandDispatcher(Action<string> execute)
+        {
+            this.execute = execute ?? throw new ArgumentNullException(nameof(execute));
+        }
+
+        public void Execute(string controlId) => execute(controlId);
+    }
+
+    public sealed class RibbonViewModel
+    {
+        private readonly IRibbonSelectionState selectionState;
+        private readonly IRibbonSettingsService settings;
+        private readonly IRibbonCommandService commands;
+        private readonly Action invalidate;
+
+        public RibbonViewModel(IRibbonSelectionState selectionState, IRibbonSettingsService settings, IRibbonCommandService commands, Action invalidate)
+        {
+            this.selectionState = selectionState ?? throw new ArgumentNullException(nameof(selectionState));
+            this.settings = settings ?? throw new ArgumentNullException(nameof(settings));
+            this.commands = commands ?? throw new ArgumentNullException(nameof(commands));
+            this.invalidate = invalidate ?? throw new ArgumentNullException(nameof(invalidate));
+        }
+
+        public string RevisionCharacter => settings.RevisionCharacter;
+        public DateTime ReleaseDate => settings.ReleaseDate;
+
+        public bool IsEnabled(string controlId)
+        {
+            switch (controlId)
+            {
+                case "btnRev": case "btnCloudAll": case "btnCloudHold": case "btnCloudHatch":
+                case "btnAreaHatch": case "btnCloudPartLeft": case "btnCloudPartRight":
+                case "btnCloudPartTop": case "btnCloudPartBottom":
+                    return selectionState.CanMarkup;
+                default:
+                    return false;
+            }
+        }
+
+        public void Execute(string controlId) => commands.Execute(controlId);
+
+        public void SetColorByIndex(int index)
+        {
+            switch (index)
+            {
+                case 0: SetLineColor(System.Drawing.Color.Black); break;
+                case 1: SetLineColor(System.Drawing.Color.Blue); break;
+                case 2: SetLineColor(System.Drawing.Color.Red); break;
+                case 3: SetLineColor(System.Drawing.Color.Green); break;
+                default: SetLineColor(System.Drawing.Color.Black); break;
+            }
+        }
+
+        public void SetLineColor(System.Drawing.Color color)
+        {
+            settings.SetLineColor(color);
+            invalidate();
+        }
+
+        public void SetRevisionCharacter(string character)
+        {
+            settings.SetRevisionCharacter(character);
+            invalidate();
         }
     }
 
