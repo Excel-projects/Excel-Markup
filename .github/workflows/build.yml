@@ -22,3 +22,6 @@ jobs:
 
       - name: Build solution
         run: msbuild CS/Markup.sln /m /p:Configuration=Release /p:SignManifests=false
+
+      - name: Run MSTest suite
+        run: dotnet test CS.Tests/Markup.Tests.csproj --configuration Release /p:SignManifests=false

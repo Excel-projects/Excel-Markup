@@ -229,3 +229,13 @@ VBA
 
 #### Copyright (Label)
 * The author’s name
+
+## Running tests
+
+Run the MSTest suite from the repository root with:
+
+```powershell
+dotnet test CS.Tests/Markup.Tests.csproj
+```
+
+The geometry and selection-state tests do not require Excel to be running.

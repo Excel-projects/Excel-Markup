@@ -1,9 +1,11 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio 14
-VisualStudioVersion = 14.0.24720.0
+# Visual Studio Version 18
+VisualStudioVersion = 18.13.12503.80 stable
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Markup", "Markup.csproj", "{042CC051-E6DF-466D-8F06-9686D99A5DBF}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Markup.Tests", "..\CS.Tests\Markup.Tests.csproj", "{6DA3C14B-BD68-9B9A-DDEC-5F04B0058CAF}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -15,6 +17,10 @@ Global
 		{042CC051-E6DF-466D-8F06-9686D99A5DBF}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{042CC051-E6DF-466D-8F06-9686D99A5DBF}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{042CC051-E6DF-466D-8F06-9686D99A5DBF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6DA3C14B-BD68-9B9A-DDEC-5F04B0058CAF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6DA3C14B-BD68-9B9A-DDEC-5F04B0058CAF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6DA3C14B-BD68-9B9A-DDEC-5F04B0058CAF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6DA3C14B-BD68-9B9A-DDEC-5F04B0058CAF}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -413,34 +413,17 @@ namespace Markup.Scripts
                 string shapeName = AssemblyInfo.Title.ToLower();
                 selectedRange = Globals.ThisAddIn.Application.Selection as Excel.Range;
                 selectedFont = selectedRange.Font;
-                Single[,] triArray = new Single[4, 2];
-                double x = 0;
                 double y = selectedRange.Top;
                 double h = selectedRange.RowHeight;
-                double w = Convert.ToInt32(h * 2.2 / Math.Sqrt(3));
                 double f = selectedFont.Size;
                 double selWidth = selectedRange.Width;
                 double selLeft = selectedRange.Left;
                 double selHorAli = selectedRange.HorizontalAlignment;
                 double xlAliCntr = Convert.ToDouble(Excel.XlHAlign.xlHAlignCenter);
-
-                if (selHorAli == xlAliCntr & selWidth > w)
-                {
-                    x = selLeft + (selWidth - w) / 2;
-                }
-                else
-                {
-                    x = selLeft;
-                }
-
-                triArray[0, 0] = Convert.ToSingle(x + w / 2);
-                triArray[0, 1] = Convert.ToSingle(y);
-                triArray[1, 0] = Convert.ToSingle(x);
-                triArray[1, 1] = Convert.ToSingle(y + h);
-                triArray[2, 0] = Convert.ToSingle(x + w);
-                triArray[2, 1] = Convert.ToSingle(y + h);
-                triArray[3, 0] = Convert.ToSingle(x + w / 2);
-                triArray[3, 1] = Convert.ToSingle(y);
+                TriangleGeometry triangle = ShapeGeometry.CreateTriangle(selLeft, y, selWidth, h, selHorAli == xlAliCntr);
+                double x = triangle.Left;
+                double w = triangle.Width;
+                float[,] triArray = triangle.Points;
 
                 shpTriangle = Globals.ThisAddIn.Application.ActiveSheet.Shapes.AddPolyline(triArray);
                 shpTriangle.Name = shapeName + new string(' ', 1) + DateTime.Now.ToString(Properties.Settings.Default.Markup_ShapeDateFormat) + "1";
@@ -820,31 +803,7 @@ namespace Markup.Scripts
 			try
             {
                 string shapeName = AssemblyInfo.Title.ToLower();
-                int i = 0;
-                double angle = 60;
-                double segments = angle / 10;
-                float[,] arcArray = new float[Convert.ToInt32(segments) + 1, 2];
-                double theta = angle * Math.PI / 180;
-                double xm = (x1 + x2) / 2;
-                double ym = (y1 + y2) / 2;
-                double xd = (x2 - x1);
-                double yd = (y2 - y1);
-                double d = Math.Sqrt(xd * xd + yd * yd);
-                double r = d / 2 / Math.Sin(theta / 2);
-                double xc = xm + yd / (2 * Math.Tan(theta / 2));
-                double yc = ym - xd / (2 * Math.Tan(theta / 2));
-                double dtheta = theta / segments;
-                arcArray[0, 0] = Convert.ToSingle(x1);
-                arcArray[0, 1] = Convert.ToSingle(y1);
-                double a = Math.Atan2(y1 - yc, x1 - xc) - dtheta;
-                for (i = 1; i <= Convert.ToInt32(segments) - 1; i++)
-                {
-                    arcArray[i, 0] = Convert.ToSingle(xc + r * Math.Cos(a));
-                    arcArray[i, 1] = Convert.ToSingle(yc + r * Math.Sin(a));
-                    a = a - dtheta;
-                }
-                arcArray[i, 0] = Convert.ToSingle(x2);
-                arcArray[i, 1] = Convert.ToSingle(y2);
+                float[,] arcArray = ShapeGeometry.CreateCloudArc(x1, y1, x2, y2);
                 activeWorksheet = Globals.ThisAddIn.Application.ActiveSheet;
                 shapes = activeWorksheet.Shapes;
                 cloudArc = shapes.AddPolyline(arcArray);
@@ -882,29 +841,14 @@ namespace Markup.Scripts
             {
                 string shapeName = AssemblyInfo.Title.ToLower();
                 double length = Properties.Settings.Default.Markup_ShapeLineSpacing;
-                int i = 0;
-                double x = 0;
-                double y = 0;
-                double dx = x2 - x1;
-                double dy = y2 - y1;
-                double d = Math.Sqrt(dx * dx + dy * dy);
-                double segments = Math.Ceiling(d / length);
-                if (segments < 2)
-                    segments = 2;
-                double deltax = (dx / segments);
-                double deltay = (dy / segments);
-                double xp = x1;
-                double yp = y1;
-                object[] shapes = new object[Convert.ToInt32(segments)];
-                for (i = 1; i <= Convert.ToInt32(segments); i++)
+                List<ShapeLine> lineSegments = ShapeGeometry.GetCloudLineSegments(x1, y1, x2, y2, length);
+                object[] shapes = new object[lineSegments.Count];
+                for (int i = 0; i < lineSegments.Count; i++)
                 {
-                    x = xp + deltax;
-                    y = yp + deltay;
-                    cloudArc = CreateArc(xp, yp, x, y, length);
-                    shapes[i - 1] = cloudArc.Name;
+                    ShapeLine segment = lineSegments[i];
+                    cloudArc = CreateArc(segment.X1, segment.Y1, segment.X2, segment.Y2, length);
+                    shapes[i] = cloudArc.Name;
                     ComObjectHelper.Release(ref cloudArc);
-                    xp = x;
-                    yp = y;
                 }
                 shapeRange = Globals.ThisAddIn.Application.ActiveSheet.Shapes.Range(shapes); //.Group();
                 shapeRange.Group();
@@ -1000,131 +944,49 @@ namespace Markup.Scripts
 
         }
 
-        public Excel.Shape CreateHatchArea(double x, double y, double h, double w)
-        {
-            string shapeName = AssemblyInfo.Title.ToLower();
-            double length = Properties.Settings.Default.Markup_ShapeLineSpacing;
-			double xx1 = 0;
-            double yy1 = 0;
-            double xx2 = 0;
-            double yy2 = 0;
-            double x1 = x + y;
-            double x2 = Math.Floor(x1 / length);
-            double x3 = (x2 + 1) * length;
-            double xDiff = x3 - x1;
-            double xl = x;
-            double xr = x + w;
-            double xw = w;
-            double yt = y;
-            double yb = y + h;
-            double yw = h;
-            double xsp = x + xDiff;
-            double ysp = yt + xDiff;
-            Excel.Shape hatchLine1 = null;
-            Excel.Shape hatchLine2 = null;
-            Excel.Shape hatchArea = null;
-            Excel.ShapeRange shapeRange = null;
-            List<object> shapesList = new List<object>();
-            try
-            {
-                if (xw >= yw)
-                {
-                    while (xsp < xr + yw)
-                    {
-                        if (xsp - xl < yb - yt)
-                        {
-                            xx1 = xsp;
-                            yy1 = yt;
-                            xx2 = xl;
-                            yy2 = yt + (xx1 - xl);
-                        }
-                        else
-                        {
-                            if (xsp <= xr)
-                            {
-                                xx1 = xsp;
-                                yy1 = yt;
-                                xx2 = xx1 - yw;
-                                yy2 = yb;
-                            }
-                            else
-                            {
-                                xx2 = xsp - yw;
-                                yy2 = yb;
-                                xx1 = xr;
-                                yy1 = yb - (xr - xx2);
-                            }
-                        }
-                        hatchLine1 = Globals.ThisAddIn.Application.ActiveSheet.Shapes.AddLine(Convert.ToSingle(xx1), Convert.ToSingle(yy1), Convert.ToSingle(xx2), Convert.ToSingle(yy2));
-                        hatchLine1.Select();
-                        hatchLine1.Name = shapeName + new string(' ', 1) + DateTime.Now.ToString(Properties.Settings.Default.Markup_ShapeDateFormat) + LineNbr.ToString();
-                        shapesList.Add(hatchLine1.Name);
-                        SetLineColor();
-                        ComObjectHelper.Release(ref hatchLine1);
-                        xsp = xsp + length;
-                        LineNbr += 1;
-                    }
-                }
-                else
-                {
-                    while (ysp < yb + xw)
-                    {
-                        if (ysp - yt < xw)
-                        {
-                            xx2 = xl;
-                            yy2 = ysp;
-                            xx1 = xl + (yy2 - yt);
-                            yy1 = yt;
-                        }
-                        else
-                        {
-                            if (ysp <= yb)
-                            {
-                                xx2 = xl;
-                                yy2 = ysp;
-                                xx1 = xr;
-                                yy1 = yy2 - xw;
-                            }
-                            else
-                            {
-                                xx1 = xr;
-                                xx2 = xl + (ysp - yb);
-                                yy2 = yb;
-                                yy1 = yb - (xr - xx2);
-                            }
-                        }
-                        hatchLine2 = Globals.ThisAddIn.Application.ActiveSheet.Shapes.AddLine(Convert.ToSingle(xx1), Convert.ToSingle(yy1), Convert.ToSingle(xx2), Convert.ToSingle(yy2));
-                        hatchLine2.Select();
-                        hatchLine2.Name = shapeName + new string(' ', 1) + DateTime.Now.ToString(Properties.Settings.Default.Markup_ShapeDateFormat) + LineNbr.ToString();
-                        shapesList.Add(hatchLine2.Name);
-                        SetLineColor();
-                        ComObjectHelper.Release(ref hatchLine2);
-                        ysp = ysp + length;
-                        LineNbr += 1;
-                    }
-                }
-                object[] shapes = shapesList.ToArray();
-                shapeRange = Globals.ThisAddIn.Application.ActiveSheet.Shapes.Range(shapes);
-                shapeRange.Group();
-                shapeRange.Name = shapeName + new string(' ', 1) + DateTime.Now.ToString(Properties.Settings.Default.Markup_ShapeDateFormat);
-                hatchArea = Globals.ThisAddIn.Application.ActiveSheet.Shapes(shapeRange.Name);
-                Properties.Settings.Default.Markup_LastShapeName = shapeRange.Name;
-                return hatchArea;
-            }
+		public Excel.Shape CreateHatchArea(double x, double y, double h, double w)
+		{
+			string shapeName = AssemblyInfo.Title.ToLower();
+			double length = Properties.Settings.Default.Markup_ShapeLineSpacing;
+			Excel.Shape hatchLine = null;
+			Excel.Shape hatchArea = null;
+			Excel.ShapeRange shapeRange = null;
+			List<object> shapesList = new List<object>();
+			try
+			{
+				List<ShapeLine> hatchLines = ShapeGeometry.GetHatchLines(x, y, h, w, length);
+				foreach (ShapeLine line in hatchLines)
+				{
+					hatchLine = Globals.ThisAddIn.Application.ActiveSheet.Shapes.AddLine(
+						Convert.ToSingle(line.X1), Convert.ToSingle(line.Y1),
+						Convert.ToSingle(line.X2), Convert.ToSingle(line.Y2));
+					hatchLine.Select();
+					hatchLine.Name = shapeName + new string(' ', 1) + DateTime.Now.ToString(Properties.Settings.Default.Markup_ShapeDateFormat) + LineNbr.ToString();
+					shapesList.Add(hatchLine.Name);
+					SetLineColor();
+					ComObjectHelper.Release(ref hatchLine);
+					LineNbr += 1;
+				}
 
-            catch (Exception ex) when (ErrorHandler.IsExpectedException(ex))
-            {
-                ErrorHandler.DisplayMessage(ex);
-                return null;
-
-            }
-            finally
-            {
-                ComObjectHelper.Release(ref shapeRange);
-                ComObjectHelper.Release(ref hatchLine1);
-                ComObjectHelper.Release(ref hatchLine2);
-            }
-        }
+				object[] shapes = shapesList.ToArray();
+				shapeRange = Globals.ThisAddIn.Application.ActiveSheet.Shapes.Range(shapes);
+				shapeRange.Group();
+				shapeRange.Name = shapeName + new string(' ', 1) + DateTime.Now.ToString(Properties.Settings.Default.Markup_ShapeDateFormat);
+				hatchArea = Globals.ThisAddIn.Application.ActiveSheet.Shapes(shapeRange.Name);
+				Properties.Settings.Default.Markup_LastShapeName = shapeRange.Name;
+				return hatchArea;
+			}
+			catch (Exception ex) when (ErrorHandler.IsExpectedException(ex))
+			{
+				ErrorHandler.DisplayMessage(ex);
+				return null;
+			}
+			finally
+			{
+				ComObjectHelper.Release(ref shapeRange);
+				ComObjectHelper.Release(ref hatchLine);
+			}
+		}
 
         public void SetLineColor()
         {
@@ -1272,6 +1134,222 @@ namespace Markup.Scripts
         public static void SaveChanges()
         {
             Properties.Settings.Default.Save();
+        }
+    }
+
+    public struct ShapeLine
+    {
+        public ShapeLine(double x1, double y1, double x2, double y2)
+        {
+            X1 = x1;
+            Y1 = y1;
+            X2 = x2;
+            Y2 = y2;
+        }
+
+        public double X1 { get; private set; }
+        public double Y1 { get; private set; }
+        public double X2 { get; private set; }
+        public double Y2 { get; private set; }
+    }
+
+    public sealed class TriangleGeometry
+    {
+        internal TriangleGeometry(double left, double width, float[,] points)
+        {
+            Left = left;
+            Width = width;
+            Points = points;
+        }
+
+        public double Left { get; private set; }
+        public double Width { get; private set; }
+        public float[,] Points { get; private set; }
+    }
+
+    public static class ShapeGeometry
+    {
+        public static TriangleGeometry CreateTriangle(double left, double top, double selectionWidth, double height, bool centerHorizontally)
+        {
+            double width = Convert.ToInt32(height * 2.2 / Math.Sqrt(3));
+            if (centerHorizontally && selectionWidth > width)
+            {
+                left += (selectionWidth - width) / 2;
+            }
+
+            float[,] points =
+            {
+                { Convert.ToSingle(left + width / 2), Convert.ToSingle(top) },
+                { Convert.ToSingle(left), Convert.ToSingle(top + height) },
+                { Convert.ToSingle(left + width), Convert.ToSingle(top + height) },
+                { Convert.ToSingle(left + width / 2), Convert.ToSingle(top) }
+            };
+
+            return new TriangleGeometry(left, width, points);
+        }
+
+        public static List<ShapeLine> GetCloudLineSegments(double x1, double y1, double x2, double y2, double spacing)
+        {
+            ValidateSpacing(spacing);
+            double dx = x2 - x1;
+            double dy = y2 - y1;
+            double distance = Math.Sqrt(dx * dx + dy * dy);
+            int segmentCount = Convert.ToInt32(Math.Ceiling(distance / spacing));
+            if (segmentCount < 2)
+            {
+                segmentCount = 2;
+            }
+
+            double deltaX = dx / segmentCount;
+            double deltaY = dy / segmentCount;
+            List<ShapeLine> segments = new List<ShapeLine>(segmentCount);
+            double startX = x1;
+            double startY = y1;
+            for (int i = 0; i < segmentCount; i++)
+            {
+                double endX = startX + deltaX;
+                double endY = startY + deltaY;
+                segments.Add(new ShapeLine(startX, startY, endX, endY));
+                startX = endX;
+                startY = endY;
+            }
+
+            return segments;
+        }
+
+        public static float[,] CreateCloudArc(double x1, double y1, double x2, double y2)
+        {
+            const int angleDegrees = 60;
+            const int segments = 6;
+            float[,] points = new float[segments + 1, 2];
+            double theta = angleDegrees * Math.PI / 180;
+            double midpointX = (x1 + x2) / 2;
+            double midpointY = (y1 + y2) / 2;
+            double deltaX = x2 - x1;
+            double deltaY = y2 - y1;
+            double distance = Math.Sqrt(deltaX * deltaX + deltaY * deltaY);
+            double radius = distance / 2 / Math.Sin(theta / 2);
+            double centerX = midpointX + deltaY / (2 * Math.Tan(theta / 2));
+            double centerY = midpointY - deltaX / (2 * Math.Tan(theta / 2));
+            double deltaTheta = theta / segments;
+            points[0, 0] = Convert.ToSingle(x1);
+            points[0, 1] = Convert.ToSingle(y1);
+            double arcAngle = Math.Atan2(y1 - centerY, x1 - centerX) - deltaTheta;
+            for (int i = 1; i < segments; i++)
+            {
+                points[i, 0] = Convert.ToSingle(centerX + radius * Math.Cos(arcAngle));
+                points[i, 1] = Convert.ToSingle(centerY + radius * Math.Sin(arcAngle));
+                arcAngle -= deltaTheta;
+            }
+
+            points[segments, 0] = Convert.ToSingle(x2);
+            points[segments, 1] = Convert.ToSingle(y2);
+            return points;
+        }
+
+        public static List<ShapeLine> GetHatchLines(double x, double y, double height, double width, double spacing)
+        {
+            ValidateSpacing(spacing);
+            double left = x;
+            double right = x + width;
+            double top = y;
+            double bottom = y + height;
+            double offset = ((Math.Floor((x + y) / spacing)) + 1) * spacing - (x + y);
+            double xPosition = x + offset;
+            double yPosition = top + offset;
+            List<ShapeLine> lines = new List<ShapeLine>();
+
+            if (width >= height)
+            {
+                while (xPosition < right + height)
+                {
+                    double startX;
+                    double startY;
+                    double endX;
+                    double endY;
+                    if (xPosition - left < bottom - top)
+                    {
+                        startX = xPosition;
+                        startY = top;
+                        endX = left;
+                        endY = top + (startX - left);
+                    }
+                    else if (xPosition <= right)
+                    {
+                        startX = xPosition;
+                        startY = top;
+                        endX = startX - height;
+                        endY = bottom;
+                    }
+                    else
+                    {
+                        endX = xPosition - height;
+                        endY = bottom;
+                        startX = right;
+                        startY = bottom - (right - endX);
+                    }
+
+                    lines.Add(new ShapeLine(startX, startY, endX, endY));
+                    xPosition += spacing;
+                }
+            }
+            else
+            {
+                while (yPosition < bottom + width)
+                {
+                    double startX;
+                    double startY;
+                    double endX;
+                    double endY;
+                    if (yPosition - top < width)
+                    {
+                        endX = left;
+                        endY = yPosition;
+                        startX = left + (endY - top);
+                        startY = top;
+                    }
+                    else if (yPosition <= bottom)
+                    {
+                        endX = left;
+                        endY = yPosition;
+                        startX = right;
+                        startY = endY - width;
+                    }
+                    else
+                    {
+                        startX = right;
+                        endX = left + (yPosition - bottom);
+                        endY = bottom;
+                        startY = bottom - (right - endX);
+                    }
+
+                    lines.Add(new ShapeLine(startX, startY, endX, endY));
+                    yPosition += spacing;
+                }
+            }
+
+            return lines;
+        }
+
+        private static void ValidateSpacing(double spacing)
+        {
+            if (spacing <= 0 || double.IsNaN(spacing) || double.IsInfinity(spacing))
+            {
+                throw new ArgumentOutOfRangeException(nameof(spacing), "Spacing must be a positive finite number.");
+            }
+        }
+    }
+
+    public static class ExcelSelectionState
+    {
+        public static bool HasActiveWorksheet(bool hasActiveWorkbook, bool hasActiveWorksheet)
+        {
+            return hasActiveWorkbook && hasActiveWorksheet;
+        }
+
+        public static bool CanEnableMarkup(bool hasActiveWorksheet, bool hasRangeSelection, bool isEditingCell)
+        {
+            return hasActiveWorksheet && hasRangeSelection && !isEditingCell;
         }
     }
 }

@@ -112,25 +112,30 @@ namespace Markup.Scripts
 
         public static bool IsActiveDocument(bool showMsg = false)
         {
+            Excel.Workbook activeWorkbook = null;
+            Excel.Worksheet activeWorksheet = null;
             try
             {
-                if (Globals.ThisAddIn.Application.ActiveWorkbook == null)
+                Excel.Application application = Globals.ThisAddIn.Application;
+                activeWorkbook = application.ActiveWorkbook;
+                activeWorksheet = application.ActiveSheet as Excel.Worksheet;
+                bool hasActiveWorksheet = ExcelSelectionState.HasActiveWorksheet(activeWorkbook != null, activeWorksheet != null);
+                if (hasActiveWorksheet == false && showMsg)
                 {
-                    if (showMsg == true)
-                    {
-                        MessageBox.Show("The command could not be completed.  Please open a document and select a range.", AssemblyInfo.Description, MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-                    }
-                    return false;
+                    MessageBox.Show("The command could not be completed. Please open a workbook and select a worksheet range.", AssemblyInfo.Description, MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
                 }
-                else
-                {
-                    return true;
-                }
+
+                return hasActiveWorksheet;
             }
             catch (Exception ex) when (IsExpectedException(ex))
             {
                 ErrorHandler.DisplayMessage(ex);
                 return false;
+            }
+            finally
+            {
+                ComObjectHelper.Release(ref activeWorksheet);
+                ComObjectHelper.Release(ref activeWorkbook);
             }
         }
 
@@ -139,8 +144,8 @@ namespace Markup.Scripts
             Excel.Range checkRange = null;
             try
             {
-                checkRange = Globals.ThisAddIn.Application.Selection as Excel.Range; 
-                if (null == checkRange)
+                checkRange = Globals.ThisAddIn.Application.Selection as Excel.Range;
+                if (checkRange == null)
                 {
                     if (showMsg == true)
                     {
@@ -208,28 +213,10 @@ namespace Markup.Scripts
         {
             try
             {
-                if (IsActiveDocument(showMsg) == false)
-                {
-                    return false;
-                }
-                else
-                {
-                    if (IsActiveSelection(showMsg) == false)
-                    {
-                        return false;
-                    }
-                    else
-                    {
-                        if (IsInCellEditingMode(showMsg) == true)
-                        {
-                            return false;
-                        }
-                        else
-                        {
-                            return true;
-                        }
-                    }
-                }
+                bool hasActiveWorksheet = IsActiveDocument(showMsg);
+                bool hasRangeSelection = hasActiveWorksheet && IsActiveSelection(showMsg);
+                bool isEditingCell = hasRangeSelection && IsInCellEditingMode(showMsg);
+                return ExcelSelectionState.CanEnableMarkup(hasActiveWorksheet, hasRangeSelection, isEditingCell);
             }
             catch (Exception ex) when (IsExpectedException(ex))
             {
