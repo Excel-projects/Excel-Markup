@@ -471,7 +471,7 @@ namespace Markup.Scripts
                 activeCell.Select();
                 Properties.Settings.Default.Markup_LastShapeName = shapeRange.Name;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ErrorHandler.IsExpectedException(ex))
             {
                 ErrorHandler.DisplayMessage(ex);
 
@@ -532,7 +532,7 @@ namespace Markup.Scripts
                     Properties.Settings.Default.Markup_LastShapeName = shapeRange.Name;
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ErrorHandler.IsExpectedException(ex))
             {
                 ErrorHandler.DisplayMessage(ex);
 
@@ -578,7 +578,7 @@ namespace Markup.Scripts
                     Properties.Settings.Default.Markup_LastShapeName = shapeRange.Name;
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ErrorHandler.IsExpectedException(ex))
             {
                 ErrorHandler.DisplayMessage(ex);
 
@@ -623,7 +623,7 @@ namespace Markup.Scripts
                 }
 
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ErrorHandler.IsExpectedException(ex))
             {
                 ErrorHandler.DisplayMessage(ex);
 
@@ -683,15 +683,9 @@ namespace Markup.Scripts
                     }
                 }
             }
-            catch (System.Runtime.InteropServices.COMException)
-            {
-                MessageBox.Show("You are currently editing a cell." + Environment.NewLine + Environment.NewLine + "Please finish editing and press return.", "No action taken.", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-
-            }
-            catch (Exception ex)
+            catch (Exception ex) when (ErrorHandler.IsExpectedException(ex))
             {
                 ErrorHandler.DisplayMessage(ex);
-
             }
             finally
             {
@@ -743,15 +737,9 @@ namespace Markup.Scripts
                     }
                 }
             }
-            catch (System.Runtime.InteropServices.COMException)
-            {
-                MessageBox.Show("You are currently editing a cell." + Environment.NewLine + Environment.NewLine + "Please finish editing and press return.", "No action taken.", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-
-            }
-            catch (Exception ex)
+            catch (Exception ex) when (ErrorHandler.IsExpectedException(ex))
             {
                 ErrorHandler.DisplayMessage(ex);
-
             }
             finally
             {
@@ -787,7 +775,7 @@ namespace Markup.Scripts
                 }
 
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ErrorHandler.IsExpectedException(ex))
             {
                 ErrorHandler.DisplayMessage(ex);
             }
@@ -861,11 +849,10 @@ namespace Markup.Scripts
                 return cloudArc;
 
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ErrorHandler.IsExpectedException(ex))
             {
-                ErrorHandler.DisplayMessage(ex);
-                return null;
-
+                ComObjectHelper.Release(ref cloudArc);
+                throw;
             }
             finally
             {
@@ -917,9 +904,9 @@ namespace Markup.Scripts
                 Properties.Settings.Default.Markup_LastShapeName = shapeRange.Name;
                 return cloudLine;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ErrorHandler.IsExpectedException(ex))
             {
-                ErrorHandler.DisplayMessage(ex, true);
+                ErrorHandler.DisplayMessage(ex);
                 return null;
 
             }
@@ -985,7 +972,7 @@ namespace Markup.Scripts
                 }
 
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ErrorHandler.IsExpectedException(ex))
             {
                 ErrorHandler.DisplayMessage(ex);
                 return null;
@@ -1115,15 +1102,9 @@ namespace Markup.Scripts
                 return hatchArea;
             }
 
-            catch (System.Runtime.InteropServices.COMException ex)
+            catch (Exception ex) when (ErrorHandler.IsExpectedException(ex))
             {
-                ErrorHandler.DisplayMessage(ex, true);
-                return null;
-
-            }
-            catch (Exception ex)
-            {
-                ErrorHandler.DisplayMessage(ex, true);
+                ErrorHandler.DisplayMessage(ex);
                 return null;
 
             }
@@ -1148,7 +1129,7 @@ namespace Markup.Scripts
                 line.Visible = Microsoft.Office.Core.MsoTriState.msoTrue;
                 foreColor.RGB = System.Drawing.ColorTranslator.ToOle(Properties.Settings.Default.Markup_ShapeLineColor);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ErrorHandler.IsExpectedException(ex))
             {
                 ErrorHandler.DisplayMessage(ex);
 
@@ -1186,7 +1167,7 @@ namespace Markup.Scripts
                 return Properties.Settings.Default.Markup_ShapeLineColor;
             }
 
-            catch (Exception ex)
+            catch (Exception ex) when (ErrorHandler.IsExpectedException(ex))
             {
                 ErrorHandler.DisplayMessage(ex);
                 return System.Drawing.Color.Black;
@@ -1249,7 +1230,7 @@ namespace Markup.Scripts
 					}
 				}
 			}
-			catch (Exception ex)
+			catch (Exception ex) when (ErrorHandler.IsExpectedException(ex))
 			{
 				ErrorHandler.DisplayMessage(ex);
 

@@ -2,7 +2,6 @@
 using System.IO;
 using System.Reflection;
 using System.Diagnostics;
-using System.Windows.Forms;
 using System.Deployment.Application;
 using Microsoft.Win32;
 
@@ -176,7 +175,7 @@ namespace Markup.Scripts
             {
                 return Globals.ThisAddIn.Application.ActiveWorkbook.Path + @"\" + Globals.ThisAddIn.Application.ActiveWorkbook.Name;
             }
-            catch (Exception)
+            catch (System.Runtime.InteropServices.COMException)
             {
                 return string.Empty;
             }
@@ -191,10 +190,14 @@ namespace Markup.Scripts
                 return Path.GetDirectoryName(uriCodeBase.LocalPath.ToString());
 
             }
-            catch (Exception)
+            catch (UriFormatException)
             {
                 return string.Empty;
 
+            }
+            catch (InvalidOperationException)
+            {
+                return string.Empty;
             }
 
         }
@@ -207,7 +210,7 @@ namespace Markup.Scripts
                 return assemblyInfo.Location;
 
             }
-            catch (Exception)
+            catch (InvalidOperationException)
             {
                 return string.Empty;
 
@@ -246,7 +249,7 @@ namespace Markup.Scripts
                         }
                     }
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ErrorHandler.IsExpectedException(ex) || ex is UnauthorizedAccessException || ex is System.Security.SecurityException)
                 {
                     ErrorHandler.DisplayMessage(ex);
                 }
@@ -264,16 +267,21 @@ namespace Markup.Scripts
                 System.Diagnostics.Process.Start(filePath);
 
             }
-            catch (System.ComponentModel.Win32Exception)
-            {
-                MessageBox.Show("No application is assicated to this file type." + Environment.NewLine + Environment.NewLine + filePath, "No action taken.", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-
-            }
-            catch (Exception ex)
+            catch (System.ComponentModel.Win32Exception ex)
             {
                 ErrorHandler.DisplayMessage(ex);
-
+            }
+            catch (IOException ex)
+            {
+                ErrorHandler.DisplayMessage(ex);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                ErrorHandler.DisplayMessage(ex);
+            }
+            catch (InvalidOperationException ex)
+            {
+                ErrorHandler.DisplayMessage(ex);
             }
 
         }

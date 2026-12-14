@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Linq;
-using System.Text;
 using System.Collections.Generic;
 using System.Windows.Forms;
 using System.Runtime.InteropServices;
@@ -54,20 +53,20 @@ namespace Markup.Scripts
                 log.Info(logMessage);
 
             }
-            catch (Exception ex)
+            catch (Exception ex) when (IsExpectedException(ex))
             {
                 ErrorHandler.DisplayMessage(ex);
 
             }
         }
 
-        public static void DisplayMessage(Exception ex, Boolean isSilent = false)
+        public static void DisplayMessage(Exception ex)
         {
             var sf = new System.Diagnostics.StackFrame(1);
             var caller = sf.GetMethod();
-            var errorDescription = ex.ToString().Replace("\r\n", " "); 
             var currentProcedure = caller.Name.Trim();
             var currentFileName = AssemblyInfo.GetCurrentFileName();
+            var errorDescription = ex.ToString().Replace("\r\n", " ");
 
             var logMessage = string.Concat(new Dictionary<string, string>
             {
@@ -78,17 +77,37 @@ namespace Markup.Scripts
                 ["DESCRIPTION"] = errorDescription,
             }.Select(x => $"[{x.Key}]=|{x.Value}|"));
             log.Error(logMessage);
+            MessageBox.Show(GetUserMessage(ex), "Excel Markup", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
 
-            var userMessage = new StringBuilder()
-                .AppendLine("Contact your system administrator. A record has been created in the log file.")
-                .AppendLine("Procedure: " + currentProcedure)
-                .AppendLine("Description: " + errorDescription)
-                .ToString();
+        public static bool IsExpectedException(Exception ex)
+        {
+            return ex is COMException || ex is InvalidOperationException || ex is System.IO.IOException;
+        }
 
-            if (isSilent == false)
+        private static string GetUserMessage(Exception ex)
+        {
+            if (ex is COMException)
             {
-                MessageBox.Show(userMessage, "Unexpected Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return "Excel could not complete the operation. Check that the workbook is available and try again.";
             }
+
+            if (ex is InvalidOperationException)
+            {
+                return "This operation is not available in the current Excel state.";
+            }
+
+            if (ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is System.Security.SecurityException)
+            {
+                return "A file or setting could not be accessed. Check its location and permissions, then try again.";
+            }
+
+            if (ex is System.ComponentModel.Win32Exception)
+            {
+                return "Windows could not open the requested file or application.";
+            }
+
+            return "The operation could not be completed. Details were recorded in the log.";
         }
 
         public static bool IsActiveDocument(bool showMsg = false)
@@ -108,7 +127,7 @@ namespace Markup.Scripts
                     return true;
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (IsExpectedException(ex))
             {
                 ErrorHandler.DisplayMessage(ex);
                 return false;
@@ -134,7 +153,7 @@ namespace Markup.Scripts
                     return true;
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (IsExpectedException(ex))
             {
                 ErrorHandler.DisplayMessage(ex);
                 return false;
@@ -152,12 +171,22 @@ namespace Markup.Scripts
             {
                 Globals.ThisAddIn.Application.DisplayAlerts = false; 
             }
-            catch (Exception)
+            catch (COMException ex)
             {
-                if (showMsg == true)
+                if (showMsg)
                 {
-                    MessageBox.Show("The procedure can not run while you are editing a cell.", "No action taken.", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show("Finish editing the cell, then try again.", "No action taken", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
+                log.Debug("Unable to change Excel alerts while checking edit mode.", ex);
+                flag = true;
+            }
+            catch (InvalidOperationException ex)
+            {
+                if (showMsg)
+                {
+                    MessageBox.Show("Finish editing the cell, then try again.", "No action taken", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                log.Debug("Excel is not ready to check edit mode.", ex);
                 flag = true;
             }
             return flag;
@@ -190,7 +219,7 @@ namespace Markup.Scripts
                     }
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (IsExpectedException(ex))
             {
                 ErrorHandler.DisplayMessage(ex);
                 return false;
