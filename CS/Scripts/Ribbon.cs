@@ -254,9 +254,11 @@ namespace Markup.Scripts
         {
             try
             {
-                LineNbr = 0;
-                switch (control.Id)
+                using (new ExcelApplicationStateScope())
                 {
+                    LineNbr = 0;
+                    switch (control.Id)
+                    {
                     case "btnSelectColor":
                         SelectLineColor();
                         break;
@@ -305,6 +307,7 @@ namespace Markup.Scripts
                     case "btnOpenNewIssue":
                         OpenNewIssue();
                         break;
+                    }
                 }
             }
             catch (Exception ex)
@@ -318,8 +321,10 @@ namespace Markup.Scripts
         {
             try
             {
-                switch (control.Id)
+                using (new ExcelApplicationStateScope())
                 {
+                    switch (control.Id)
+                    {
                     case "drpColorType":
                         switch (index)
                         {
@@ -342,6 +347,7 @@ namespace Markup.Scripts
                         break;
                     default:
                         break;
+                    }
                 }
 
             }
@@ -349,21 +355,24 @@ namespace Markup.Scripts
             {
                 ErrorHandler.DisplayMessage(ex);
 
-            }
+			}
 
-        }
+		}
 
-        public void OnChange(Office.IRibbonControl control, ref string text)
+		public void OnChange(Office.IRibbonControl control, ref string text)
 		{
 			try
 			{
-				switch (control.Id)
+				using (new ExcelApplicationStateScope())
 				{
+					switch (control.Id)
+					{
 					case "txtRevisionCharacter":
 						{
 							UserSettingsService.SetTriangleRevisionCharacter(text);
 							break;
 						}
+				}
 				}
 			}
 

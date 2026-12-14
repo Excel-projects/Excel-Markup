@@ -166,10 +166,14 @@ namespace Markup.Scripts
 
         private static bool IsInCellEditingMode(bool showMsg = false)
         {
-            bool flag = false;
+            Excel.Application application = Globals.ThisAddIn.Application;
+            bool previousDisplayAlerts = application.DisplayAlerts;
+            bool displayAlertsChanged = false;
+            bool isEditing = false;
             try
             {
-                Globals.ThisAddIn.Application.DisplayAlerts = false; 
+                application.DisplayAlerts = false;
+                displayAlertsChanged = true;
             }
             catch (COMException ex)
             {
@@ -178,7 +182,7 @@ namespace Markup.Scripts
                     MessageBox.Show("Finish editing the cell, then try again.", "No action taken", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
                 log.Debug("Unable to change Excel alerts while checking edit mode.", ex);
-                flag = true;
+                isEditing = true;
             }
             catch (InvalidOperationException ex)
             {
@@ -187,9 +191,17 @@ namespace Markup.Scripts
                     MessageBox.Show("Finish editing the cell, then try again.", "No action taken", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
                 log.Debug("Excel is not ready to check edit mode.", ex);
-                flag = true;
+                isEditing = true;
             }
-            return flag;
+            finally
+            {
+                if (displayAlertsChanged)
+                {
+                    application.DisplayAlerts = previousDisplayAlerts;
+                }
+            }
+
+            return isEditing;
         }
 
         public static bool IsEnabled(bool showMsg = false)
@@ -226,6 +238,45 @@ namespace Markup.Scripts
             }
         }
 
+    }
+
+    public sealed class ExcelApplicationStateScope : IDisposable
+    {
+        private readonly Excel.Application application;
+        private readonly bool displayAlerts;
+        private readonly bool screenUpdating;
+        private readonly bool enableEvents;
+
+        public ExcelApplicationStateScope()
+        {
+            application = Globals.ThisAddIn.Application;
+            displayAlerts = application.DisplayAlerts;
+            screenUpdating = application.ScreenUpdating;
+            enableEvents = application.EnableEvents;
+        }
+
+        public void Dispose()
+        {
+            Restore(() => application.DisplayAlerts = displayAlerts);
+            Restore(() => application.ScreenUpdating = screenUpdating);
+            Restore(() => application.EnableEvents = enableEvents);
+        }
+
+        private static void Restore(Action restore)
+        {
+            try
+            {
+                restore();
+            }
+            catch (COMException ex)
+            {
+                ErrorHandler.DisplayMessage(ex);
+            }
+            catch (InvalidOperationException ex)
+            {
+                ErrorHandler.DisplayMessage(ex);
+            }
+        }
     }
 
     public static class ComObjectHelper
